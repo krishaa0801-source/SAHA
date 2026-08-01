@@ -56,7 +56,10 @@ router.post('/create-order', paymentLimiter, requireAuth, async (req, res) => {
       currency: 'INR',
       receipt: `saha_${Date.now()}`, // Razorpay caps receipt at 40 chars
       payment_capture: 1, // explicit auto-capture (also the API default) — self-documents the production setup
-      expire_by: Math.floor(Date.now() / 1000) + 20 * 60, // stale/abandoned orders stop being payable after 20 minutes
+      // expire_by omitted: Razorpay's Order Expiry is an opt-in account
+      // feature; passing it on an account where it isn't enabled rejects
+      // every order with a 400 (BAD_REQUEST_ERROR, "expire_by ..."). Add
+      // it back once Order Expiry is confirmed enabled in the dashboard.
     });
 
     // Recorded before the client ever sees the order id — this is the
