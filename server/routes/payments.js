@@ -241,6 +241,25 @@ router.post('/verify-payment', paymentLimiter, requireAuth, async (req, res) => 
     );
 
     if (!payment) {
+      // Didn't win the claim — either the /webhook fallback above already
+      // beat this request to it (routine: Razorpay's payment.captured
+      // webhook typically arrives before the browser's round trip
+      // finishes), or this is a genuine replay. The signature check above
+      // already cryptographically proves razorpay_payment_id belongs to
+      // razorpay_order_id, so if a 'paid' Payment already exists for this
+      // exact order+payment+user, the webhook fulfilled it for real —
+      // that's a success to report, not a failure, and the client should
+      // land on the confirmation page instead of an alarming error.
+      const existing = await Payment.findOne({
+        razorpayOrderId: razorpay_order_id,
+        user: req.session.userId,
+        razorpayPaymentId: razorpay_payment_id,
+        status: 'paid',
+      });
+      if (existing) {
+        const orders = await Order.find({ razorpayOrderId: razorpay_order_id, razorpayPaymentId: razorpay_payment_id });
+        return res.json({ success: true, orders });
+      }
       return res.status(400).json({ success: false, error: 'This payment has already been processed or is invalid.' });
     }
 
