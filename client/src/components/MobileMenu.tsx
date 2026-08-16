@@ -57,7 +57,7 @@ export default function MobileMenu({ active }: MobileMenuProps) {
           href="/cart.html"
           onClick={() => setOpen(false)}
         >
-          <span className="material-symbols-outlined text-base">shopping_bag</span>My Cart
+          My Cart
         </a>
         <a className="font-bold text-sm uppercase tracking-widest" style={linkStyle(active === 'account')} href="/account.html" onClick={() => setOpen(false)}>
           My Account

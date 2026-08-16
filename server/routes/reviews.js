@@ -1,6 +1,7 @@
 const express = require('express');
 const Review = require('../models/Review');
 const Product = require('../models/Product');
+const { withAutoFormat } = require('../utils/productImage');
 
 const router = express.Router();
 
@@ -34,7 +35,7 @@ router.get('/', async (req, res) => {
       reviews: reviews.map((r) => ({
         id: r._id,
         customerName: r.customerName,
-        customerImage: r.customerImage,
+        customerImage: withAutoFormat(r.customerImage),
         rating: r.rating,
         text: r.text,
         reviewDate: r.reviewDate,

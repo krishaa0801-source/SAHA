@@ -238,12 +238,26 @@ router.post('/merge', async (req, res) => {
     const incoming = Array.isArray((req.body || {}).items) ? req.body.items : [];
     const cart = await getOrCreateCart(req.session.userId);
 
-    for (const entry of incoming) {
-      if (!entry || !entry.itemId || !entry.size) continue;
-      const product = await fetchProduct(entry.itemId);
-      const line = priceLine({ product, size: entry.size, qty: entry.qty || 1, from: entry.from, to: entry.to });
-      if (line.error) continue; // silently skip invalid/tampered guest entries
+    // The product fetch + pricing is the part worth parallelizing (one
+    // Mongo round trip per line item, previously sequential). The
+    // cart.items merge below stays a single-threaded loop, in order,
+    // because it isn't safe to parallelize: two incoming entries for the
+    // same product+size must still merge into one line (an entry can find
+    // the line an earlier entry in this same batch just pushed), which
+    // only works if that mutation happens one entry at a time.
+    const resolved = await Promise.all(
+      incoming.map(async (entry) => {
+        if (!entry || !entry.itemId || !entry.size) return null;
+        const product = await fetchProduct(entry.itemId);
+        const line = priceLine({ product, size: entry.size, qty: entry.qty || 1, from: entry.from, to: entry.to });
+        if (line.error) return null; // silently skip invalid/tampered guest entries
+        return { product, entry, line };
+      })
+    );
 
+    for (const resolvedEntry of resolved) {
+      if (!resolvedEntry) continue;
+      const { product, entry, line } = resolvedEntry;
       const existing = cart.items.find((it) => it.productId === product._id && it.size === entry.size);
       if (existing) {
         existing.qty = Math.min(existing.qty + line.qty, 5);

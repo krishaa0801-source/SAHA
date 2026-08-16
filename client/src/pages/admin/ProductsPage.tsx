@@ -27,7 +27,15 @@ export default function ProductsPage() {
   const [sort, setSort] = useState<NonNullable<ProductListParams['sort']>>('newest');
 
   useEffect(() => {
-    fetchCategories().catch(() => []).then((cats) => setCategories(cats || []));
+    let cancelled = false;
+    fetchCategories()
+      .catch(() => [])
+      .then((cats) => {
+        if (!cancelled) setCategories(cats || []);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   function load() {

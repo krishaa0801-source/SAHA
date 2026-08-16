@@ -14,7 +14,7 @@ const linkStyle = (isActive: boolean) => ({ color: isActive ? '#C9A36B' : '#efe0
 // Confirmation, …) — mirrors the header markup duplicated across the
 // plain HTML pages (index.html, vault.html, contact.html, fit-match.html,
 // policy.html) so the site reads as one consistent nav everywhere, cart
-// icon included. The mobile hamburger itself lives in MobileMenu — shared
+// link included. The mobile hamburger itself lives in MobileMenu — shared
 // with AuthLayout and CartPage's own headers too — so every page's mobile
 // nav is one component, not a per-page copy.
 export default function SiteHeader({ active }: SiteHeaderProps) {
@@ -82,7 +82,12 @@ export default function SiteHeader({ active }: SiteHeaderProps) {
           href="/cart.html"
           aria-label="My Cart"
         >
-          <span className="material-symbols-outlined text-xl">shopping_bag</span>
+          {/* Below xl the cart slot was icon-only — there is no room for
+              the full label there, which is why it was xl-only to begin
+              with. With the bag icon gone it shows the short label
+              instead, so the link is never empty and the nav keeps its
+              original gap-6 spacing. */}
+          <span className="xl:hidden">Cart</span>
           <span className="hidden xl:inline">My Cart</span>
           <span className={`nav-badge${cartCount > 0 ? ' show' : ''}`}>{cartCount}</span>
         </a>

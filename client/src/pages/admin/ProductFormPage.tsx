@@ -43,7 +43,15 @@ export default function ProductFormPage() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    fetchCategories().catch(() => []).then((cats) => setCategories(cats || []));
+    let cancelled = false;
+    fetchCategories()
+      .catch(() => [])
+      .then((cats) => {
+        if (!cancelled) setCategories(cats || []);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {

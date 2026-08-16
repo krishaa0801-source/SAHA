@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
 import FormField from '../components/FormField';
 import PasswordInput from '../components/PasswordInput';
@@ -20,7 +20,6 @@ type Errors = {
 };
 
 export default function SignupPage() {
-  const navigate = useNavigate();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -63,7 +62,10 @@ export default function SignupPage() {
       await signupRequest({ fullName: fullName.trim(), email: email.trim(), phone: phone.trim(), password });
       setSuccess(true);
       setTimeout(() => {
-        navigate('/account.html');
+        // Home is a plain static page (public/index.html), not a route in
+        // this SPA — a react-router navigate() would fall through to the
+        // "*" route and bounce back to /login. Full page load is required.
+        window.location.assign('/index.html');
       }, 900);
     } finally {
       setSubmitting(false);

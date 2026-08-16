@@ -5,38 +5,20 @@
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <title>Contact Us — Let's Start A Conversation</title>
 <meta name="description" content="Get in touch with Saha's Shared Wardrobe for questions about rentals, orders, or sizing."/>
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Compiled, purged Tailwind build (was the cdn.tailwindcss.com runtime
+     compiler + inline tailwind.config script — see tailwind.dark.config.js
+     and the build:tailwind script in package.json). Rebuild after editing
+     class names on this page or vault.html, which shares this same
+     dark-plum-theme build. -->
+<link rel="stylesheet" href="assets/tailwind-dark.css"/>
+<!-- Shared across index/contact/fit-match/policy — nav badge, .font-aptos,
+     logo sizing, reveal-on-scroll. Was copy-pasted into each page's own
+     inline <style>; see public/assets/shared.css. -->
+<link rel="stylesheet" href="assets/shared.css"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin=""/>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Hanken+Grotesk:wght@300;400;500;700&family=Great+Vibes&display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
-<script>
-  tailwind.config = {
-    theme: {
-      extend: {
-        colors: {
-          primary: '#5f2859',
-          'primary-container': '#7A3F72',
-          'deep-aubergine': '#3D1A38',
-          secondary: '#C9A36B',
-          'secondary-fixed-dim': '#C9A36B',
-          'secondary-fixed': '#efe0cd',
-          'on-secondary-fixed': '#453c2e',
-          'on-secondary': '#453c2e',
-          'soft-sand': '#efe0cd',
-          'golden-beige': '#fdd397',
-          surface: '#3D1A38',
-          'on-surface': '#efe0cd',
-          'on-surface-variant': '#EADBC8',
-          'on-primary': '#efe0cd',
-          'on-primary-container': '#efe0cd',
-          error: '#C0455A',
-        },
-        fontFamily: {
-          aptos: ['Hanken Grotesk', 'sans-serif'],
-        }
-      }
-    }
-  }
-</script>
 <style>
     :root {
       --primary: #5f2859;
@@ -58,14 +40,6 @@
       --error: #C0455A;
     }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  /* ===== Header cart badge (matches vault.html's .nav-badge) ===== */
-  .nav-badge{
-    display:none;position:absolute;top:-6px;right:-10px;min-width:16px;height:16px;padding:0 4px;
-    border-radius:999px;background:#C9A36B;color:#453C2E;
-    font-size:.6rem;font-weight:800;line-height:16px;text-align:center;
-  }
-  .nav-badge.show{display:inline-block}
-
   /* ===== Hero ===== */
   .spotlight {
       background: radial-gradient(circle at 50% 0%, rgba(201, 163, 107, 0.18) 0%, rgba(90, 42, 86, 0) 70%);
@@ -108,12 +82,6 @@
   .film-roll-wrap:hover .film-roll-move { animation-play-state: paused; }
   @keyframes film-roll { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
 
-  .font-aptos { font-family: 'Hanken Grotesk', sans-serif; }
-
-  /* ===== Logo ===== */
-  .logo-icon-container { width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; }
-  .logo-icon-img { width: 100%; height: 100%; object-fit: contain; }
-
   /* ===== Polaroid Card ===== */
   .polaroid-card {
       background: #efe0cd;
@@ -151,17 +119,6 @@
       animation: dash 18s linear infinite;
   }
   @keyframes dash { to { stroke-dashoffset: -200; } }
-
-  /* ===== General reveal-on-scroll ===== */
-  .reveal {
-      opacity: 0;
-      transform: translateY(28px);
-      transition: opacity 0.8s ease, transform 0.8s ease;
-  }
-  .reveal.visible {
-      opacity: 1;
-      transform: translateY(0);
-  }
 
   /* Card hover lift */
   .lift-on-hover { transition: transform .35s ease, box-shadow .35s ease; }
@@ -413,7 +370,7 @@
     <a class="relative hover:text-secondary transition-colors duration-300 font-bold text-xs uppercase tracking-widest group py-1" style="color:#efe0cd;" href="policy.html">Policy<span class="absolute bottom-0 left-0 w-0 h-[2px] bg-secondary transition-all duration-300 group-hover:w-full"></span></a>
     <a class="relative font-bold text-xs uppercase tracking-widest py-1" style="color:#C9A36B;" href="contact.html">Contact<span class="absolute bottom-0 left-0 w-full h-[2px]" style="background:#C9A36B;"></span></a>
     <a class="relative flex items-center gap-1.5 font-bold text-xs uppercase tracking-widest" style="color:#efe0cd;" href="/cart" aria-label="My Cart">
-      <span class="material-symbols-outlined text-xl">shopping_bag</span>
+      <span class="xl:hidden">Cart</span>
       <span class="hidden xl:inline">My Cart</span>
       <span id="cartCount" class="nav-badge"></span>
     </a>
@@ -431,7 +388,7 @@
     <a class="font-bold text-sm uppercase tracking-widest" style="color:#efe0cd;" href="policy.html" onclick="toggleMenu()">Policy</a>
     <a class="font-bold text-sm uppercase tracking-widest" style="color:#C9A36B;" href="contact.html" onclick="toggleMenu()">Contact Us</a>
     <a id="nav-account-mobile" class="font-bold text-sm uppercase tracking-widest" style="color:#efe0cd;" href="/account" onclick="toggleMenu()">My Account</a>
-    <a class="font-bold text-sm uppercase tracking-widest flex items-center gap-1.5" style="color:#efe0cd;" href="/cart" onclick="toggleMenu()"><span class="material-symbols-outlined text-base">shopping_bag</span>My Cart</a>
+    <a class="font-bold text-sm uppercase tracking-widest flex items-center gap-1.5" style="color:#efe0cd;" href="/cart" onclick="toggleMenu()">My Cart</a>
     <button onclick="window.location.href='vault.html'" class="px-6 py-3 w-full mt-2 rounded-sm font-bold text-xs uppercase tracking-[0.15em]" style="background:#C9A36B; color:#453c2e;">Rent Now</button>
 </div>
 
@@ -504,6 +461,14 @@
   <a id="nav-account-bottom" class="flex flex-col items-center gap-1 text-primary hover:text-secondary transition-colors" href="/account">
     <span class="material-symbols-outlined text-2xl">person</span>
     <span class="text-[9px] font-bold uppercase tracking-wider">Account</span>
+  </a>
+  <a class="flex flex-col items-center gap-1 text-primary hover:text-secondary transition-colors" href="policy.html">
+    <span class="material-symbols-outlined text-2xl">policy</span>
+    <span class="text-[9px] font-bold uppercase tracking-wider">Policy</span>
+  </a>
+  <a class="flex flex-col items-center gap-1 text-secondary transition-colors" href="contact.html">
+    <span class="material-symbols-outlined text-2xl">mail</span>
+    <span class="text-[9px] font-bold uppercase tracking-wider">Contact</span>
   </a>
 </nav>
 

@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
 import FormField from '../components/FormField';
 import PasswordInput from '../components/PasswordInput';
@@ -12,7 +12,6 @@ import { isValidEmail } from '../lib/validators';
 type Errors = { email?: string; password?: string; form?: string };
 
 export default function LoginPage() {
-  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(false);
@@ -52,7 +51,10 @@ export default function LoginPage() {
       await loginRequest(email.trim(), password, remember);
       setSuccess(true);
       setTimeout(() => {
-        navigate('/account.html');
+        // Home is a plain static page (public/index.html), not a route in
+        // this SPA — a react-router navigate() would fall through to the
+        // "*" route and bounce back to /login. Full page load is required.
+        window.location.assign('/index.html');
       }, 900);
     } catch (err) {
       setErrors({ form: err instanceof Error ? err.message : 'Something went wrong. Please try again.' });

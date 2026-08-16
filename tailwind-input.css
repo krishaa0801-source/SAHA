@@ -1,0 +1,7 @@
+/* Source for the compiled Tailwind builds (see tailwind.light.config.js /
+   tailwind.dark.config.js and the build:tailwind script in package.json).
+   Same content for both — the two builds differ only in which pages they
+   scan for class names and which color palette their theme extends with. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

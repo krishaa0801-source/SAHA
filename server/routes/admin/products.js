@@ -13,6 +13,7 @@ const {
   duplicateGalleryImages,
 } = require('../../services/imageProcessor');
 const { buildProductFilter, buildProductSort } = require('../../services/productQuery');
+const { withAutoFormat } = require('../../utils/productImage');
 const { uploadLimiter } = require('../../middleware/rateLimiters');
 const logger = require('../../utils/logger');
 
@@ -138,8 +139,10 @@ function toAdminProduct(product) {
     // which skip the schema default (see models/Product.js).
     securityDeposit: product.securityDeposit ?? 0,
     sizes: product.sizes,
-    image: product.image,
-    galleryImages: [...product.galleryImages].sort((a, b) => a.order - b.order),
+    image: withAutoFormat(product.image),
+    galleryImages: [...product.galleryImages]
+      .sort((a, b) => a.order - b.order)
+      .map((g) => ({ url: withAutoFormat(g.url), thumbnailUrl: withAutoFormat(g.thumbnailUrl), order: g.order })),
     status: product.status,
     createdAt: product.createdAt,
     updatedAt: product.updatedAt,

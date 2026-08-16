@@ -1,11 +1,16 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import LoginPage from './pages/LoginPage';
-import SignupPage from './pages/SignupPage';
-import AccountPage from './pages/AccountPage';
-import CartPage from './pages/CartPage';
-import OrderConfirmationPage from './pages/OrderConfirmationPage';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { fetchCurrentUser } from './lib/auth';
+
+// Every page below is lazy — a /login visitor previously downloaded the
+// code for checkout, account management, and order confirmation too, all
+// in one chunk. Same reasoning as the /admin section below: each route
+// only pays for the page it actually lands on.
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const SignupPage = lazy(() => import('./pages/SignupPage'));
+const AccountPage = lazy(() => import('./pages/AccountPage'));
+const CartPage = lazy(() => import('./pages/CartPage'));
+const OrderConfirmationPage = lazy(() => import('./pages/OrderConfirmationPage'));
 
 // Most visitors never touch /admin — lazy-loading the whole section keeps
 // it out of the bundle everyone else downloads for login/signup/account/cart.
@@ -25,11 +30,10 @@ const AUTH_ONLY_PATHS = new Set(['/login', '/signup']);
 export default function App() {
   const [checkedAuth, setCheckedAuth] = useState(false);
   const location = useLocation();
-  const navigate = useNavigate();
 
   useEffect(() => {
     // Only /login and /signup redirect an already-authenticated visitor
-    // straight to their account — /account.html and /cart.html do their
+    // straight to the home page — /account.html and /cart.html do their
     // own auth check (and redirect to /login when signed out).
     if (!AUTH_ONLY_PATHS.has(location.pathname)) {
       setCheckedAuth(true);
@@ -39,7 +43,12 @@ export default function App() {
     fetchCurrentUser().then((user) => {
       if (cancelled) return;
       if (user) {
-        navigate('/account.html', { replace: true });
+        // Same destination as a fresh login/signup (LoginPage/SignupPage).
+        // Home is a plain static page, not a route in this SPA, so it needs
+        // a real navigation rather than react-router's navigate(); replace()
+        // keeps /login out of history so Back doesn't bounce straight here
+        // again.
+        window.location.replace('/index.html');
         return;
       }
       setCheckedAuth(true);
@@ -54,13 +63,13 @@ export default function App() {
 
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/signup" element={<SignupPage />} />
-      <Route path="/account" element={<AccountPage />} />
-      <Route path="/account.html" element={<AccountPage />} />
-      <Route path="/cart" element={<CartPage />} />
-      <Route path="/cart.html" element={<CartPage />} />
-      <Route path="/order-confirmed" element={<OrderConfirmationPage />} />
+      <Route path="/login" element={<Suspense fallback={null}><LoginPage /></Suspense>} />
+      <Route path="/signup" element={<Suspense fallback={null}><SignupPage /></Suspense>} />
+      <Route path="/account" element={<Suspense fallback={null}><AccountPage /></Suspense>} />
+      <Route path="/account.html" element={<Suspense fallback={null}><AccountPage /></Suspense>} />
+      <Route path="/cart" element={<Suspense fallback={null}><CartPage /></Suspense>} />
+      <Route path="/cart.html" element={<Suspense fallback={null}><CartPage /></Suspense>} />
+      <Route path="/order-confirmed" element={<Suspense fallback={null}><OrderConfirmationPage /></Suspense>} />
       <Route
         path="/admin"
         element={

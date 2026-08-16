@@ -36,12 +36,15 @@ const isProduction = process.env.NODE_ENV === 'production';
 // required for secure cookies to be recognized correctly over HTTPS.
 app.set('trust proxy', 1);
 
-// Real CSP allowlist — the plain HTML pages load Tailwind's Play CDN and
-// Google Fonts, and Razorpay's checkout needs its own script/frame/API
-// hosts. script-src/style-src keep 'unsafe-inline' because every static
-// page's interactivity lives in inline <script> blocks (and Tailwind's
-// CDN injects inline <style>) — dropping it would mean externalizing
-// every one of those first, a much larger migration. script-src-attr needs
+// Real CSP allowlist — the plain HTML pages load Google Fonts, and
+// Razorpay's checkout needs its own script/frame/API hosts. (Tailwind is
+// now a compiled, same-origin stylesheet — see tailwind.*.config.js — so
+// cdn.tailwindcss.com is no longer needed here.) script-src/style-src keep
+// 'unsafe-inline' because every static page's interactivity lives in
+// inline <script> blocks (and each page still has its own inline <style>
+// block for custom, non-Tailwind CSS) — dropping it would mean
+// externalizing every one of those first, a much larger migration.
+// script-src-attr needs
 // its own 'unsafe-inline' too — it's a separate directive from script-src
 // (governs onclick="..."/onerror="..." attributes specifically) that
 // Helmet defaults to 'none' when not listed explicitly, which was silently
@@ -61,7 +64,7 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", "'unsafe-inline'", 'https://cdn.tailwindcss.com', 'https://*.razorpay.com'],
+        scriptSrc: ["'self'", "'unsafe-inline'", 'https://*.razorpay.com'],
         scriptSrcAttr: ["'unsafe-inline'"],
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
@@ -133,15 +136,30 @@ app.use('/api/categories', categoryRoutes);
 app.use('/api/fit-match', fitMatchRoutes);
 app.use('/api/admin', requireAuth, requireAdmin, adminRoutes);
 
+// Cache-Control for static files. HTML entry points always revalidate (an
+// admin can edit copy or ship a new page at any time and visitors must see
+// it immediately); everything else under public/ (images, video, JS, CSS)
+// isn't filename-hashed, so it gets a conservative hour-long cache rather
+// than none at all. auth-dist's Vite output IS filename-hashed
+// (index-<hash>.js), so its assets are safe to cache for a full year —
+// except its own index.html, which (like the static pages) must never be
+// cached since it's the SPA shell every /login, /cart, /admin, etc. route
+// re-serves via sendFile below.
+function noCacheForHtml(res, filePath) {
+  if (filePath.endsWith('.html')) {
+    res.setHeader('Cache-Control', 'no-cache');
+  }
+}
+
 // Static site: only files under public/ are servable (fixes the previous
 // bug where the whole project root — including server.js and package.json
 // source — was downloadable).
-app.use(express.static(PUBLIC_DIR));
+app.use(express.static(PUBLIC_DIR, { maxAge: '1h', setHeaders: noCacheForHtml }));
 
 // React (Vite) app: serves the built JS/CSS bundle for the
 // /login, /signup, /account, and /cart pages under its own /auth prefix so
 // it never collides with the existing /assets static folder.
-app.use('/auth', express.static(AUTH_DIST_DIR));
+app.use('/auth', express.static(AUTH_DIST_DIR, { maxAge: '365d', immutable: true, setHeaders: noCacheForHtml }));
 app.get(['/login', '/signup', '/account', '/account.html', '/cart', '/cart.html', '/order-confirmed', '/admin', '/admin/*'], (req, res) => {
   res.sendFile(path.join(AUTH_DIST_DIR, 'index.html'));
 });

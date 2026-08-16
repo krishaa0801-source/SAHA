@@ -9,23 +9,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Hanken+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-<script>
-  tailwind.config = {
-    theme: {
-      extend: {
-        colors: {
-          primary: '#5f2859', 'primary-container': '#7A3F72', 'deep-aubergine': '#3D1A38',
-          secondary: '#C9A36B', 'secondary-fixed-dim': '#C9A36B', 'secondary-fixed': '#efe0cd',
-          'on-secondary-fixed': '#453c2e', 'soft-sand': '#efe0cd', 'golden-beige': '#fdd397',
-          surface: '#3D1A38', 'on-surface': '#efe0cd', 'on-surface-variant': '#EADBC8',
-          'on-primary': '#efe0cd', 'on-primary-container': '#efe0cd', error: '#C0455A',
-        },
-        fontFamily: { aptos: ['Hanken Grotesk', 'sans-serif'] }
-      }
-    }
-  }
-</script>
+<!-- Compiled, purged Tailwind build (was the cdn.tailwindcss.com runtime
+     compiler + inline tailwind.config script — see tailwind.dark.config.js
+     and the build:tailwind script in package.json). Rebuild after editing
+     class names on this page or contact.html, which shares this same
+     dark-plum-theme build. -->
+<link rel="stylesheet" href="assets/tailwind-dark.css">
 <style>
 /* ============ TOKENS ============ */
 :root{
@@ -606,7 +595,7 @@ h3.section-title{
     <a class="relative hover:text-secondary transition-colors duration-300 font-bold text-xs uppercase tracking-widest group py-1" style="color:#efe0cd;" href="policy.html">Policy<span class="absolute bottom-0 left-0 w-0 h-[2px] bg-secondary transition-all duration-300 group-hover:w-full"></span></a>
     <a class="relative hover:text-secondary transition-colors duration-300 font-bold text-xs uppercase tracking-widest group py-1" style="color:#efe0cd;" href="contact.html">Contact<span class="absolute bottom-0 left-0 w-0 h-[2px] bg-secondary transition-all duration-300 group-hover:w-full"></span></a>
     <a class="relative flex items-center gap-1.5 font-bold text-xs uppercase tracking-widest" style="color:#efe0cd;" href="/cart" aria-label="My Cart">
-      <span class="material-symbols-outlined text-xl">shopping_bag</span>
+      <span class="xl:hidden">Cart</span>
       <span class="hidden xl:inline">My Cart</span>
       <span id="cartCount" class="nav-badge"></span>
     </a>
@@ -625,7 +614,7 @@ h3.section-title{
   <a class="font-bold text-sm uppercase tracking-widest" style="color:#efe0cd;" href="contact.html" onclick="toggleMenu()">Contact Us</a>
   <a id="nav-admin-mobile" class="font-bold text-sm uppercase tracking-widest" style="display:none;color:#C9A36B;" href="/admin" onclick="toggleMenu()">Admin Panel</a>
   <a id="nav-account-mobile" class="font-bold text-sm uppercase tracking-widest" style="color:#efe0cd;" href="/account" onclick="toggleMenu()">My Account</a>
-  <a class="font-bold text-sm uppercase tracking-widest flex items-center gap-1.5" style="color:#efe0cd;" href="/cart" onclick="toggleMenu()"><span class="material-symbols-outlined text-base">shopping_bag</span>My Cart</a>
+  <a class="font-bold text-sm uppercase tracking-widest flex items-center gap-1.5" style="color:#efe0cd;" href="/cart" onclick="toggleMenu()">My Cart</a>
   <button onclick="toggleMenu();document.getElementById('vault').scrollIntoView({behavior:'smooth'})" class="px-6 py-3 w-full mt-2 rounded-sm font-bold text-xs uppercase tracking-[0.15em]" style="background:#C9A36B;color:#453c2e;">Rent Now</button>
 </div>
 
@@ -697,6 +686,14 @@ h3.section-title{
     <span class="material-symbols-outlined text-2xl">person</span>
     <span class="text-[9px] font-bold uppercase tracking-wider">Account</span>
   </a>
+  <a class="flex flex-col items-center gap-1 text-primary hover:text-secondary transition-colors" href="policy.html">
+    <span class="material-symbols-outlined text-2xl">policy</span>
+    <span class="text-[9px] font-bold uppercase tracking-wider">Policy</span>
+  </a>
+  <a class="flex flex-col items-center gap-1 text-primary hover:text-secondary transition-colors" href="contact.html">
+    <span class="material-symbols-outlined text-2xl">mail</span>
+    <span class="text-[9px] font-bold uppercase tracking-wider">Contact</span>
+  </a>
 </nav>
 
 <!-- <HangingGarment/> React island (rack cards + the sidebar detail view).
@@ -704,8 +701,12 @@ h3.section-title{
      editing. Exposes window.VaultReact.{mountRack,mountDetail} — see the
      main script below for the two places that call them. Every product
      shown on this page comes from MongoDB via /api/products and
-     /api/categories — there is no local/hardcoded catalog anymore. -->
-<script src="vault-react.bundle.js"></script>
+     /api/categories — there is no local/hardcoded catalog anymore.
+     `defer` is safe here: both call sites (renderVault's mountRack, and
+     the sidebar's mountDetail/mountShare) only ever run after the
+     bootstrap IIFE's `await loadCatalog()` — a real network round trip —
+     which finishes long after this script has parsed and run. -->
+<script src="vault-react.bundle.js" defer></script>
 <script src="assets/fitmatch-client.js"></script>
 <script>
 /* ---------- mobile menu (site header) ---------- */
@@ -784,6 +785,8 @@ function toVaultItem(p, categoryNameBySlug) {
     brand: p.brand,
     image: p.image,
     detailImage: p.detailImage,
+    detailThumbnail: p.detailThumbnail,
+    detailMedium: p.detailMedium,
     description: p.description,
     category: p.category,
     collectionName: categoryNameBySlug.get(p.category) || p.category,

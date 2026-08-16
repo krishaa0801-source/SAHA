@@ -5,47 +5,21 @@
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <title>Saha's Shared Wardrobe | Sustainable Luxury</title>
 <meta name="description" content="Rent designer outfits for parties, weddings, and vacations at Saha's Shared Wardrobe — sustainable luxury fashion without the closet clutter."/>
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Compiled, purged Tailwind build (was the cdn.tailwindcss.com runtime
+     compiler + inline tailwind.config script — see tailwind.light.config.js
+     and the build:tailwind script in package.json). Rebuild after editing
+     class names on this page or fit-match.html/policy.html, which share
+     this same light-theme build. -->
+<link rel="stylesheet" href="assets/tailwind-light.css"/>
+<!-- Shared across index/contact/fit-match/policy — nav badge, .font-aptos,
+     logo sizing, reveal-on-scroll. Was copy-pasted into each page's own
+     inline <style>; see public/assets/shared.css. -->
+<link rel="stylesheet" href="assets/shared.css"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin=""/>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Hanken+Grotesk:wght@300;400;500;700&family=Great+Vibes&display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
-<script>
-  tailwind.config = {
-    theme: {
-      extend: {
-        colors: {
-          primary: '#5A2A56',
-          'primary-container': '#7A3F72',
-          'deep-aubergine': '#3D1A3A',
-          secondary: '#C9A36B',
-          'secondary-fixed-dim': '#C9A36B',
-          'secondary-fixed': '#E8D4B0',
-          'on-secondary-fixed': '#3D1A3A',
-          'on-secondary': '#3D1A3A',
-          'soft-sand': '#F7EFE4',
-          'golden-beige': '#E3CBA8',
-          surface: '#FDF9F4',
-          'on-surface': '#2B1A29',
-          'on-surface-variant': '#705C6E',
-          'on-primary': '#FDF9F4',
-          'on-primary-container': '#F4E8EF',
-          error: '#C0455A',
-        },
-        fontFamily: {
-          aptos: ['Hanken Grotesk', 'sans-serif'],
-        }
-      }
-    }
-  }
-</script>
 <style>
-  /* ===== Header cart badge (matches vault.html's .nav-badge) ===== */
-  .nav-badge{
-    display:none;position:absolute;top:-6px;right:-10px;min-width:16px;height:16px;padding:0 4px;
-    border-radius:999px;background:#C9A36B;color:#453C2E;
-    font-size:.6rem;font-weight:800;line-height:16px;text-align:center;
-  }
-  .nav-badge.show{display:inline-block}
-
   /* ===== Hero ===== */
   /* Flat solid fill only — no gradient, tint, blur, or overlay behind the
      hero heading/subheading. This is the section's actual background, so
@@ -113,12 +87,6 @@
   .film-roll-wrap:hover .film-roll-move { animation-play-state: paused; }
   @keyframes film-roll { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
 
-  .font-aptos { font-family: 'Hanken Grotesk', sans-serif; }
-
-  /* ===== Logo ===== */
-  .logo-icon-container { width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; }
-  .logo-icon-img { width: 100%; height: 100%; object-fit: contain; }
-
   /* ===== Polaroid Card ===== */
   .polaroid-card {
       background: #efe0cd;
@@ -157,17 +125,6 @@
   }
   @keyframes dash { to { stroke-dashoffset: -200; } }
 
-  /* ===== General reveal-on-scroll ===== */
-  .reveal {
-      opacity: 0;
-      transform: translateY(28px);
-      transition: opacity 0.8s ease, transform 0.8s ease;
-  }
-  .reveal.visible {
-      opacity: 1;
-      transform: translateY(0);
-  }
-
   /* Card hover lift */
   .lift-on-hover { transition: transform .35s ease, box-shadow .35s ease; }
   .lift-on-hover:hover { transform: translateY(-6px); }
@@ -197,7 +154,7 @@
     <a class="relative hover:text-secondary transition-colors duration-300 font-bold text-xs uppercase tracking-widest group py-1" style="color:#efe0cd;" href="policy.html">Policy<span class="absolute bottom-0 left-0 w-0 h-[2px] bg-secondary transition-all duration-300 group-hover:w-full"></span></a>
     <a class="relative hover:text-secondary transition-colors duration-300 font-bold text-xs uppercase tracking-widest group py-1" style="color:#efe0cd;" href="contact.html">Contact<span class="absolute bottom-0 left-0 w-0 h-[2px] bg-secondary transition-all duration-300 group-hover:w-full"></span></a>
     <a class="relative flex items-center gap-1.5 font-bold text-xs uppercase tracking-widest" style="color:#efe0cd;" href="/cart" aria-label="My Cart">
-      <span class="material-symbols-outlined text-xl">shopping_bag</span>
+      <span class="xl:hidden">Cart</span>
       <span class="hidden xl:inline">My Cart</span>
       <span id="cartCount" class="nav-badge"></span>
     </a>
@@ -217,7 +174,7 @@
     <a class="font-bold text-sm uppercase tracking-widest" style="color:#efe0cd;" href="contact.html" onclick="toggleMenu()">Contact Us</a>
     <a id="nav-admin-mobile" class="font-bold text-sm uppercase tracking-widest" style="display:none;color:#C9A36B;" href="/admin" onclick="toggleMenu()">Admin Panel</a>
     <a id="nav-account-mobile" class="font-bold text-sm uppercase tracking-widest" style="color:#efe0cd;" href="/account" onclick="toggleMenu()">My Account</a>
-    <a class="font-bold text-sm uppercase tracking-widest flex items-center gap-1.5" style="color:#efe0cd;" href="/cart" onclick="toggleMenu()"><span class="material-symbols-outlined text-base">shopping_bag</span>My Cart</a>
+    <a class="font-bold text-sm uppercase tracking-widest flex items-center gap-1.5" style="color:#efe0cd;" href="/cart" onclick="toggleMenu()">My Cart</a>
     <button onclick="window.location.href='vault.html'" class="px-6 py-3 w-full mt-2 rounded-sm font-bold text-xs uppercase tracking-[0.15em]" style="background:#C9A36B; color:#453c2e;">Rent Now</button>
 </div>
 
@@ -247,28 +204,27 @@
       </p>
     </div>
 
-    <!-- Hero visual: desktop/tablet GIF and mobile video swap
-         automatically via the .hero-video-desktop / .hero-video-mobile
-         CSS media query defined above. -->
+    <!-- Hero visual: desktop/tablet GIF and mobile video swap via the
+         .hero-video-desktop / .hero-video-mobile CSS media query defined
+         above for LAYOUT, but the actual asset each one loads is decided
+         once, in JS, right below — see that script for why. -->
     <div class="relative w-full overflow-hidden hero-gif-container">
       <div class="swatch w-72 h-72 bg-secondary-fixed-dim top-10 -left-16" style="animation: drift 14s ease-in-out infinite;"></div>
       <div class="swatch w-96 h-96 bg-primary-container right-[-6rem] top-1/3" style="animation: drift 18s ease-in-out infinite reverse;"></div>
 
-      <!-- Desktop / Tablet: existing hero GIF, unchanged -->
+      <!-- Desktop / Tablet: hero GIF. TODO once a compressed desktop video
+           is ready to replace it: swap this <img> for a <video> the same
+           way the mobile branch below works, and set its src in the
+           script below instead of hero-ramp-walk.gif. -->
       <div class="hero-gif-mask hero-video-desktop w-full">
-        <img alt="Saha's Fashion Transition" class="w-full object-cover min-h-[400px] md:min-h-[600px] scale-105" src="assets/hero-ramp-walk.gif" onerror="this.style.opacity=0"/>
+        <img id="heroDesktopImg" alt="Saha's Fashion Transition" class="w-full object-cover min-h-[400px] md:min-h-[600px] scale-105" onerror="this.style.opacity=0"/>
       </div>
 
-      <!-- ============================================================
-           MOBILE HERO VIDEO — replace the src below with your mobile
-           video file (e.g. assets/hero-mobile.mp4). Shown only at
-           768px and below; desktop GIF is hidden at that width.
-           ============================================================ -->
+      <!-- Mobile hero video -->
       <div class="hero-gif-mask hero-video-mobile w-full">
         <video
+          id="heroMobileVideo"
           class="w-full h-full min-h-[400px] object-cover scale-105"
-          src="assets/hero-mobile.mp4"
-          autoplay
           muted
           loop
           playsinline
@@ -284,6 +240,30 @@
         </button>
       </div>
     </div>
+    <script>
+      // A CSS media query alone can't decide which hero asset to FETCH —
+      // it only controls which one is visible, and a browser requests an
+      // <img>/<video>'s src the moment it's parsed regardless of its
+      // computed display value. Without this, every visitor (mobile
+      // included) downloaded BOTH the 29MB desktop GIF and the 3.8MB
+      // mobile video. Neither tag above has a src in the markup; exactly
+      // one gets set here, synchronously, right after both exist in the
+      // DOM — so only one is ever requested. Checked once on load (not on
+      // resize) on purpose, same as this hero always worked.
+      (function () {
+        var isMobile = window.matchMedia('(max-width: 768px)').matches;
+        if (isMobile) {
+          var video = document.getElementById('heroMobileVideo');
+          if (video) {
+            video.src = 'assets/hero-mobile.mp4';
+            video.autoplay = true;
+          }
+        } else {
+          var img = document.getElementById('heroDesktopImg');
+          if (img) img.src = 'assets/hero-ramp-walk.gif';
+        }
+      })();
+    </script>
   </section>
 
   <!-- ===================== TICKER ===================== -->
@@ -479,7 +459,7 @@
       </div>
       <div class="relative reveal">
         <div class="aspect-square bg-secondary-fixed-dim/10 rounded-full absolute -top-8 -right-8 w-48 h-48 blur-3xl"></div>
-        <img alt="Western Luxury Collection" width="475" height="317" loading="lazy" class="lift-on-hover relative z-10 w-full h-auto rounded-lg shadow-[0_20px_50px_-12px_rgba(0,0,0,0.4)] p-2 bg-surface/50 backdrop-blur-sm border border-secondary-fixed-dim/20 hover:border-secondary-fixed-dim/50" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB0H6jVho5OG6d7NJEk7Y6AdpqXpvpkGjJDsyYOGWm3pPqtQ8efnhVQiRxqhQv4HNR1nXiWTUmpMy9C50AKLVWvO7klr8qUr5K-w9_H0_GmIGazy8my70_mfKRQnK1zjaY9d381v8aCewcjJWFluxqTDWg3zGmh959fpWjMN3SoxcQt8NmcbR2Q9S_MU7_DM81B-KnDKSgidX5MawOw1r4ZaFvS1X7sbK4eLdgx70EMVaDgz60kFNonAdKthuk0r23YhTkY8i84IFQK"/>
+        <img alt="Every fairytale ends differently — the hidden cost of owning one dress: ₹7,999, 2,700 litres of water, 7 kg of CO2 and textile waste. Rent. Wear. Return. Repeat." width="1536" height="1024" loading="lazy" class="lift-on-hover relative z-10 w-full h-auto rounded-lg shadow-[0_20px_50px_-12px_rgba(0,0,0,0.4)] p-2 bg-surface/50 backdrop-blur-sm border border-secondary-fixed-dim/20 hover:border-secondary-fixed-dim/50" src="assets/philosophy.webp"/>
       </div>
     </div>
   </section>
@@ -540,6 +520,14 @@
   <a id="nav-account-bottom" class="flex flex-col items-center gap-1 text-primary hover:text-secondary transition-colors" href="/account">
     <span class="material-symbols-outlined text-2xl">person</span>
     <span class="text-[9px] font-bold uppercase tracking-wider">Account</span>
+  </a>
+  <a class="flex flex-col items-center gap-1 text-primary hover:text-secondary transition-colors" href="policy.html">
+    <span class="material-symbols-outlined text-2xl">policy</span>
+    <span class="text-[9px] font-bold uppercase tracking-wider">Policy</span>
+  </a>
+  <a class="flex flex-col items-center gap-1 text-primary hover:text-secondary transition-colors" href="contact.html">
+    <span class="material-symbols-outlined text-2xl">mail</span>
+    <span class="text-[9px] font-bold uppercase tracking-wider">Contact</span>
   </a>
 </nav>
 

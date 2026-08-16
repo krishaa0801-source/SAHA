@@ -3,7 +3,7 @@ const Product = require('../models/Product');
 const Review = require('../models/Review');
 const { getMonthAvailability } = require('../services/booking');
 const { buildProductFilter, buildProductSort } = require('../services/productQuery');
-const { getDetailImage } = require('../utils/productImage');
+const { getDetailImage, withAutoFormat, withDerivative } = require('../utils/productImage');
 
 const router = express.Router();
 
@@ -23,9 +23,25 @@ function toPublicProduct(product) {
     price: product.price,
     securityDeposit: product.securityDeposit || 0,
     sizes: product.sizes.map((s) => ({ size: s.size, available: s.quantity > 0 })),
-    image: product.image,
-    detailImage: getDetailImage(product),
-    galleryImages: gallery.map((g) => ({ url: g.url, thumbnailUrl: g.thumbnailUrl })),
+    image: withAutoFormat(product.image),
+    detailImage: withAutoFormat(getDetailImage(product)),
+    // The 400px twin of detailImage, when detailImage came from an actual
+    // gallery photo (gallery[0]) rather than the hanger-image fallback —
+    // the hanger photo has no smaller variant. Lets the sidebar request
+    // the small version on a small viewport instead of always paying for
+    // the full 1800px image.
+    detailThumbnail: gallery[0] ? withAutoFormat(gallery[0].thumbnailUrl) : null,
+    // …and a 1200px one in between. The sidebar's photo box tops out at
+    // ~396 CSS px wide, so the 400px thumbnail only ever wins on a 1x
+    // screen — on every 2x/3x phone or laptop the browser skipped it and
+    // pulled the full ~1800px master instead. 1200px covers the box up to
+    // 3x (396 × 3 = 1188) with no visible softening, at roughly 44% of the
+    // master's pixels. Same Cloudinary-URL technique the hanger images
+    // already use (f_auto,q_auto), just width-capped too — no re-upload
+    // and no new stored asset, it's a transformation on the URL we were
+    // already sending.
+    detailMedium: withDerivative(getDetailImage(product), 'w_1200'),
+    galleryImages: gallery.map((g) => ({ url: withAutoFormat(g.url), thumbnailUrl: withAutoFormat(g.thumbnailUrl) })),
     status: product.status,
     rating: product.rating || { average: 0, count: 0 },
     createdAt: product.createdAt,
@@ -42,6 +58,11 @@ router.get('/', async (req, res) => {
     // result into rods client-side in one pass, so this is a safety net
     // against unbounded growth rather than a UX with "load more".
     const products = await Product.find(filter).sort(sort).limit(500).lean();
+    // Short, public cache: the catalog only changes when an admin
+    // adds/edits a product, same trade-off as GET /api/reviews (server/
+    // routes/reviews.js). Caches per full URL, so each distinct filter/
+    // sort query string gets its own cached response.
+    res.set('Cache-Control', 'public, max-age=60');
     res.json({ products: products.map((p) => toPublicProduct(p)) });
   } catch (err) {
     res.status(500).json({ error: 'Could not load products. Please try again.' });
@@ -72,7 +93,7 @@ router.get('/:id/reviews', async (req, res) => {
       reviews: reviews.map((r) => ({
         id: r._id,
         customerName: r.customerName,
-        customerImage: r.customerImage,
+        customerImage: withAutoFormat(r.customerImage),
         rating: r.rating,
         title: r.title,
         text: r.text,
