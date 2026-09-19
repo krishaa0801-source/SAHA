@@ -7,12 +7,45 @@ const Order = require('../models/Order');
 const Booking = require('../models/Booking');
 const Payment = require('../models/Payment');
 const Coupon = require('../models/Coupon');
+const User = require('../models/User');
 const requireAuth = require('../middleware/requireAuth');
 const { resolveCart } = require('../services/cartResolver');
 const { findValidCoupon } = require('../services/couponService');
 const { reserveBooking, rollbackReservation, hasAvailableUnit } = require('../services/booking');
+const { REQUIRED_FIELDS: REQUIRED_ADDRESS_FIELDS } = require('../services/addressVerification');
+const { getDeliveryEstimate } = require('../services/shipprime');
 const { paymentLimiter } = require('../middleware/rateLimiters');
 const logger = require('../utils/logger');
+
+// Checkout must never trust that a profile address saved (possibly weeks
+// ago) is still complete or still serviceable — see docs/delivery-
+// logistics-feasibility-audit.md and the address-verification service's
+// own file header. `addressVerified` only proves the address passed
+// Geoapify+ShipPrime AT SAVE TIME; ShipPrime's own serviceability data is
+// recomputed daily (see services/shipprime.js), so a PIN that was
+// serviceable when the address was saved could genuinely no longer be.
+// This re-checks serviceability fresh (cache-backed, so normally cheap)
+// every time, rather than trusting the stored flag alone.
+async function requireVerifiedAddress(userId) {
+  const user = await User.findById(userId).lean();
+  if (!user) return { ok: false, status: 401, error: 'Not authenticated' };
+
+  const addr = user.address || {};
+  const missing = REQUIRED_ADDRESS_FIELDS.some((key) => !String(addr[key] || '').trim());
+  if (missing || !user.phone || !user.addressVerified) {
+    return { ok: false, status: 400, error: 'Please complete your delivery address before continuing.', incompleteAddress: true };
+  }
+
+  const estimate = await getDeliveryEstimate({ pickupPincode: process.env.SHIPPRIME_ORIGIN_PIN, deliveryPincode: addr.pincode });
+  if (estimate.available === null) {
+    return { ok: false, status: 503, error: 'Could not confirm delivery availability right now. Please try again shortly.' };
+  }
+  if (!estimate.available) {
+    return { ok: false, status: 409, error: 'Sorry, delivery is currently unavailable to this pincode.' };
+  }
+
+  return { ok: true, user };
+}
 
 const router = express.Router();
 
@@ -43,6 +76,11 @@ router.get('/key', (req, res) => {
 // number.
 router.post('/create-order', paymentLimiter, requireAuth, async (req, res) => {
   try {
+    const addressCheck = await requireVerifiedAddress(req.session.userId);
+    if (!addressCheck.ok) {
+      return res.status(addressCheck.status).json({ error: addressCheck.error, incompleteAddress: Boolean(addressCheck.incompleteAddress) });
+    }
+
     const cart = await Cart.findOne({ user: req.session.userId });
     if (!cart || !cart.items.length) {
       return res.status(400).json({ error: 'Your cart is empty.' });
@@ -134,6 +172,27 @@ async function fulfillPayment({ userId, razorpayOrderId, razorpayPaymentId }) {
   // code that was valid as of this exact moment.
   const appliedCouponCode = cart.coupon;
 
+  // Snapshotted ONCE, right before fulfillment, and baked into every line's
+  // Order — never re-read from the live profile again after this point.
+  // If the customer edits their address next week, this historical order
+  // must keep showing what it actually shipped to (see models/Order.js
+  // shippingAddressSchema, and docs/delivery-logistics-feasibility-audit.md
+  // on why ShipPrime's eventual shipment call must read from here, not the
+  // live profile).
+  const user = await User.findById(userId).select('fname lname phone address').lean();
+  const shippingAddress = {
+    name: `${user?.fname || ''} ${user?.lname || ''}`.trim(),
+    phone: user?.phone || '',
+    houseNumber: user?.address?.houseNumber || '',
+    buildingName: user?.address?.buildingName || '',
+    street: user?.address?.street || '',
+    locality: user?.address?.locality || '',
+    landmark: user?.address?.landmark || '',
+    city: user?.address?.city || '',
+    state: user?.address?.state || '',
+    pincode: user?.address?.pincode || '',
+  };
+
   const reservedOrders = [];
   try {
     for (const l of lines) {
@@ -162,6 +221,7 @@ async function fulfillPayment({ userId, razorpayOrderId, razorpayPaymentId }) {
           status: 'confirmed',
           razorpayOrderId,
           razorpayPaymentId,
+          shippingAddress,
         },
       });
       reservedOrders.push(order);

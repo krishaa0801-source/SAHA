@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { fetchCurrentUser, logoutRequest, ProfileInput, StoredUser, updateProfile } from '../lib/auth';
+import { AuthApiError, EMPTY_ADDRESS, fetchCurrentUser, logoutRequest, ProfileInput, StoredUser, updateProfile, verifyAddressRequest } from '../lib/auth';
 import { fetchOrders, Order } from '../lib/orders';
 import OrderRow from '../components/OrderRow';
 import SiteHeader from '../components/SiteHeader';
@@ -13,9 +13,20 @@ export default function AccountPage() {
   const [loaded, setLoaded] = useState(false);
   const [tab, setTab] = useState<Tab>('profile');
 
-  const [profile, setProfile] = useState<ProfileInput>({ fname: '', lname: '', phone: '', address: '', city: '', pin: '' });
+  const [profile, setProfile] = useState<ProfileInput>({ fname: '', lname: '', phone: '', address: EMPTY_ADDRESS });
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState(false);
+  const [saveError, setSaveError] = useState('');
+
+  // Verification is a separate, explicit step from saving — see
+  // server/services/addressVerification.js. Editing ANY address field
+  // after a successful verification invalidates it (handled in the field
+  // change handlers below), since the backend re-checks on save
+  // regardless and a stale ✓ would be actively misleading.
+  const [addressVerified, setAddressVerified] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [verifyResult, setVerifyResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const [orders, setOrders] = useState<Order[] | null>(null);
 
@@ -28,13 +39,50 @@ export default function AccountPage() {
         return;
       }
       setUser(u);
-      setProfile({ fname: u.fname, lname: u.lname, phone: u.phone, address: u.address, city: u.city, pin: u.pin });
+      setProfile({ fname: u.fname, lname: u.lname, phone: u.phone, address: u.address });
+      setAddressVerified(u.addressVerified);
       setLoaded(true);
     });
     return () => {
       cancelled = true;
     };
   }, [navigate]);
+
+  function updateAddressField(key: keyof typeof profile.address, value: string) {
+    setProfile((p) => ({ ...p, address: { ...p.address, [key]: value } }));
+    setAddressVerified(false);
+    setVerifyResult(null);
+    setFieldErrors((f) => ({ ...f, [key]: '' }));
+  }
+
+  function updatePhone(value: string) {
+    setProfile((p) => ({ ...p, phone: value }));
+    setAddressVerified(false);
+    setVerifyResult(null);
+    setFieldErrors((f) => ({ ...f, phone: '' }));
+  }
+
+  async function handleVerifyAddress() {
+    setVerifying(true);
+    setVerifyResult(null);
+    setFieldErrors({});
+    try {
+      const result = await verifyAddressRequest(profile.address, profile.phone);
+      if (result.verified) {
+        setAddressVerified(true);
+        setVerifyResult({ ok: true, text: `Address verified — delivery available to ${result.city}, ${result.state}.` });
+      } else {
+        setAddressVerified(false);
+        setFieldErrors(result.fields || {});
+        setVerifyResult({ ok: false, text: result.error || 'Please check your address details.' });
+      }
+    } catch {
+      setAddressVerified(false);
+      setVerifyResult({ ok: false, text: 'Could not verify this address right now. Please try again.' });
+    } finally {
+      setVerifying(false);
+    }
+  }
 
   useEffect(() => {
     if (tab === 'rentals' && orders === null) {
@@ -48,9 +96,11 @@ export default function AccountPage() {
 
   async function handleSaveProfile() {
     setSaving(true);
+    setSaveError('');
     try {
       const updated = await updateProfile(profile);
       setUser(updated);
+      setAddressVerified(updated.addressVerified);
       setSaveMsg(true);
       setTimeout(() => setSaveMsg(false), 2600);
     } catch (err: any) {
@@ -58,7 +108,12 @@ export default function AccountPage() {
         navigate('/login', { replace: true });
         return;
       }
-      alert(err?.message || 'Could not save your profile. Please try again.');
+      // The backend independently re-verifies on save (never trusts the
+      // client's ✓) — if it disagrees (e.g. the pincode stopped being
+      // serviceable in the moments since Verify was clicked), surface
+      // that here rather than a generic failure.
+      if (err instanceof AuthApiError && err.fields) setFieldErrors(err.fields);
+      setSaveError(err?.message || 'Could not save your profile. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -148,61 +203,154 @@ export default function AccountPage() {
                 <input type="email" className="field-input" value={user.email} readOnly style={{ opacity: 0.6, cursor: 'not-allowed' }} />
               </div>
               <div className="mb-5">
-                <label className="field-label">Phone</label>
+                <label className="field-label">Phone *</label>
                 <input
                   type="tel"
-                  className="field-input"
-                  placeholder="+91 98765 43210"
+                  className={`field-input ${fieldErrors.phone ? 'field-invalid' : ''}`}
+                  placeholder="98765 43210"
                   value={profile.phone}
-                  onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
+                  onChange={(e) => updatePhone(e.target.value)}
                 />
+                {fieldErrors.phone && <p className="field-error">{fieldErrors.phone}</p>}
+                {!fieldErrors.phone && <p className="text-[0.68rem] mt-1" style={{ color: 'rgba(239,224,205,0.4)' }}>Required for delivery — a 10-digit Indian mobile number.</p>}
               </div>
               <hr className="divider" />
-              <h3 className="font-bold text-xs uppercase tracking-widest mb-4 mt-1" style={{ color: 'rgba(201,163,107,0.7)' }}>
+              <h3 className="font-bold text-xs uppercase tracking-widest mb-1 mt-1" style={{ color: 'rgba(201,163,107,0.7)' }}>
                 Delivery Address
               </h3>
+              <p className="text-[0.68rem] mb-4" style={{ color: 'rgba(239,224,205,0.45)' }}>
+                Complete your delivery address, then verify it before saving.
+              </p>
               <div className="mb-4">
-                <label className="field-label">Street Address</label>
+                <label className="field-label">House / Flat No. *</label>
+                <input
+                  type="text"
+                  className={`field-input ${fieldErrors.houseNumber ? 'field-invalid' : ''}`}
+                  placeholder="12A"
+                  value={profile.address.houseNumber}
+                  onChange={(e) => updateAddressField('houseNumber', e.target.value)}
+                />
+                {fieldErrors.houseNumber && <p className="field-error">{fieldErrors.houseNumber}</p>}
+              </div>
+              <div className="mb-4">
+                <label className="field-label">Building / Society Name *</label>
+                <input
+                  type="text"
+                  className={`field-input ${fieldErrors.buildingName ? 'field-invalid' : ''}`}
+                  placeholder="ABC Society"
+                  value={profile.address.buildingName}
+                  onChange={(e) => updateAddressField('buildingName', e.target.value)}
+                />
+                {fieldErrors.buildingName && <p className="field-error">{fieldErrors.buildingName}</p>}
+              </div>
+              <div className="mb-4">
+                <label className="field-label">Street / Road *</label>
+                <input
+                  type="text"
+                  className={`field-input ${fieldErrors.street ? 'field-invalid' : ''}`}
+                  placeholder="MG Road"
+                  value={profile.address.street}
+                  onChange={(e) => updateAddressField('street', e.target.value)}
+                />
+                {fieldErrors.street && <p className="field-error">{fieldErrors.street}</p>}
+              </div>
+              <div className="mb-4">
+                <label className="field-label">Area / Locality *</label>
+                <input
+                  type="text"
+                  className={`field-input ${fieldErrors.locality ? 'field-invalid' : ''}`}
+                  placeholder="Baner"
+                  value={profile.address.locality}
+                  onChange={(e) => updateAddressField('locality', e.target.value)}
+                />
+                {fieldErrors.locality && <p className="field-error">{fieldErrors.locality}</p>}
+              </div>
+              <div className="mb-4">
+                <label className="field-label">Landmark</label>
                 <input
                   type="text"
                   className="field-input"
-                  placeholder="123, MG Road, Apartment 4B"
-                  value={profile.address}
-                  onChange={(e) => setProfile({ ...profile, address: e.target.value })}
+                  placeholder="Near XYZ Mall (optional)"
+                  value={profile.address.landmark}
+                  onChange={(e) => updateAddressField('landmark', e.target.value)}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-4 mb-5">
+              <div className="grid grid-cols-2 gap-4 mb-4">
                 <div>
-                  <label className="field-label">City</label>
+                  <label className="field-label">City *</label>
                   <input
                     type="text"
-                    className="field-input"
-                    placeholder="Mumbai"
-                    value={profile.city}
-                    onChange={(e) => setProfile({ ...profile, city: e.target.value })}
+                    className={`field-input ${fieldErrors.city ? 'field-invalid' : ''}`}
+                    placeholder="Pune"
+                    value={profile.address.city}
+                    onChange={(e) => updateAddressField('city', e.target.value)}
                   />
+                  {fieldErrors.city && <p className="field-error">{fieldErrors.city}</p>}
                 </div>
                 <div>
-                  <label className="field-label">Pincode</label>
+                  <label className="field-label">State *</label>
                   <input
                     type="text"
-                    className="field-input"
-                    placeholder="400001"
-                    maxLength={6}
-                    value={profile.pin}
-                    onChange={(e) => setProfile({ ...profile, pin: e.target.value })}
+                    className={`field-input ${fieldErrors.state ? 'field-invalid' : ''}`}
+                    placeholder="Maharashtra"
+                    value={profile.address.state}
+                    onChange={(e) => updateAddressField('state', e.target.value)}
                   />
+                  {fieldErrors.state && <p className="field-error">{fieldErrors.state}</p>}
                 </div>
               </div>
+              <div className="mb-5">
+                <label className="field-label">Pincode *</label>
+                <input
+                  type="text"
+                  className={`field-input ${fieldErrors.pincode ? 'field-invalid' : ''}`}
+                  placeholder="411044"
+                  maxLength={6}
+                  inputMode="numeric"
+                  value={profile.address.pincode}
+                  onChange={(e) => updateAddressField('pincode', e.target.value.replace(/\D/g, '').slice(0, 6))}
+                />
+                {fieldErrors.pincode && <p className="field-error">{fieldErrors.pincode}</p>}
+              </div>
+
+              <button
+                onClick={handleVerifyAddress}
+                disabled={verifying}
+                className="px-8 py-3 rounded-sm font-bold text-xs uppercase tracking-[0.15em] transition-all flex items-center gap-2 disabled:opacity-70 border"
+                style={{ borderColor: 'rgba(201,163,107,0.5)', color: '#C9A36B', background: 'transparent' }}
+              >
+                <span className="material-symbols-outlined text-base">{verifying ? 'hourglass_top' : 'verified'}</span>
+                {verifying ? 'Verifying address…' : 'Verify Address'}
+              </button>
+
+              {verifyResult && (
+                <div className="text-xs mt-3 font-bold" style={{ color: verifyResult.ok ? '#4ade80' : '#f87171' }}>
+                  {verifyResult.ok ? '✓' : '✕'} {verifyResult.text}
+                </div>
+              )}
+
+              <hr className="divider" />
+
               <button
                 onClick={handleSaveProfile}
-                disabled={saving}
-                className="px-8 py-3 rounded-sm font-bold text-xs uppercase tracking-[0.15em] transition-all flex items-center gap-2 disabled:opacity-70"
+                disabled={saving || !addressVerified}
+                title={!addressVerified ? 'Verify your address before saving' : undefined}
+                className="px-8 py-3 rounded-sm font-bold text-xs uppercase tracking-[0.15em] transition-all flex items-center gap-2 disabled:opacity-40"
                 style={{ background: '#C9A36B', color: '#453c2e' }}
               >
                 <span className="material-symbols-outlined text-base">save</span>
                 {saving ? 'Saving…' : 'Save Changes'}
               </button>
+              {!addressVerified && (
+                <p className="text-[0.68rem] mt-2" style={{ color: 'rgba(239,224,205,0.4)' }}>
+                  Verify your address above to enable saving.
+                </p>
+              )}
+              {saveError && (
+                <div className="text-xs mt-3 font-bold" style={{ color: '#f87171' }}>
+                  {saveError}
+                </div>
+              )}
               {saveMsg && (
                 <div className="text-xs mt-3 font-bold save-flash" style={{ color: '#4ade80' }}>
                   ✓ Profile saved successfully

@@ -1,5 +1,18 @@
 export type DepositStatus = 'pending' | 'refunded' | 'forfeited' | 'partially_refunded';
 
+export type ShippingAddress = {
+  name: string;
+  phone: string;
+  houseNumber: string;
+  buildingName: string;
+  street: string;
+  locality: string;
+  landmark: string;
+  city: string;
+  state: string;
+  pincode: string;
+};
+
 export type Order = {
   _id: string;
   productId: string;
@@ -19,6 +32,11 @@ export type Order = {
   status: 'confirmed' | 'completed' | 'cancelled';
   depositStatus: DepositStatus;
   depositRefundAmount: number;
+  // Snapshotted at order time (see server/models/Order.js
+  // shippingAddressSchema) — always defined by the backend, but every
+  // field can legitimately be '' for orders placed before this feature
+  // shipped.
+  shippingAddress: ShippingAddress;
 };
 
 // There is no createOrder() here on purpose — orders are only ever

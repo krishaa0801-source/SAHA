@@ -1,5 +1,27 @@
 const mongoose = require('mongoose');
 
+// Snapshotted from User.address (+ name/phone) the moment an order is
+// created — same principle as basePrice/tierMultiplier below. A customer
+// changing their profile address later, or even deleting their account,
+// must never alter what an already-placed order says it shipped to. This
+// is what an eventual ShipPrime shipment (POST /v1/forward) would read
+// deliveryAddress from — never the user's current live profile.
+const shippingAddressSchema = new mongoose.Schema(
+  {
+    name: { type: String, default: '' },
+    phone: { type: String, default: '' },
+    houseNumber: { type: String, default: '' },
+    buildingName: { type: String, default: '' },
+    street: { type: String, default: '' },
+    locality: { type: String, default: '' },
+    landmark: { type: String, default: '' },
+    city: { type: String, default: '' },
+    state: { type: String, default: '' },
+    pincode: { type: String, default: '' },
+  },
+  { _id: false }
+);
+
 const orderSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
@@ -46,6 +68,7 @@ const orderSchema = new mongoose.Schema(
     depositNote: { type: String, default: '' },
     razorpayOrderId: { type: String, default: '' },
     razorpayPaymentId: { type: String, default: '' },
+    shippingAddress: { type: shippingAddressSchema, default: () => ({}) },
   },
   { timestamps: true }
 );

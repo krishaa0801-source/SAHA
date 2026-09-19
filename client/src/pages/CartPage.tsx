@@ -3,14 +3,28 @@ import { useNavigate } from 'react-router-dom';
 import { applyCoupon, CartState, fetchCart, removeCartItem, removeCoupon, updateCartItem } from '../lib/cart';
 import { fmtRs } from '../lib/cartMath';
 import { createRazorpayOrder, getRazorpayKey, verifyPayment } from '../lib/payments';
+import { fetchCurrentUser, StoredUser } from '../lib/auth';
 import CartItemCard from '../components/CartItemCard';
 import CartSummary from '../components/CartSummary';
+import ConfirmOrderModal from '../components/ConfirmOrderModal';
 import MobileMenu from '../components/MobileMenu';
 
 declare global {
   interface Window {
     Razorpay: any;
   }
+}
+
+// Every required field a delivery address must have before checkout can
+// proceed — mirrors REQUIRED_FIELDS in server/services/addressVerification.js.
+// This is a frontend convenience check only; POST /api/payments/create-order
+// re-validates the exact same thing server-side (requireVerifiedAddress)
+// and is the actual authority — see that file's comments.
+const REQUIRED_ADDRESS_FIELDS: (keyof StoredUser['address'])[] = ['houseNumber', 'buildingName', 'street', 'locality', 'city', 'state', 'pincode'];
+
+function hasCompleteAddress(user: StoredUser | null): boolean {
+  if (!user || !user.phone || !user.addressVerified) return false;
+  return REQUIRED_ADDRESS_FIELDS.every((key) => Boolean(user.address[key]));
 }
 
 export default function CartPage() {
@@ -22,6 +36,9 @@ export default function CartPage() {
   const [openSizeFor, setOpenSizeFor] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [checkingOut, setCheckingOut] = useState(false);
+  const [addressCheckPending, setAddressCheckPending] = useState(false);
+  const [addressIssue, setAddressIssue] = useState(false);
+  const [confirmUser, setConfirmUser] = useState<StoredUser | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -80,6 +97,13 @@ export default function CartPage() {
     setCouponError('');
   }
 
+  // "Proceed to Checkout" — the address gate. Never opens Razorpay
+  // directly; it either shows why checkout can't continue yet, or shows
+  // the CONFIRM ORDER DETAILS screen. The completeness check here is
+  // frontend-only convenience (see hasCompleteAddress) — the real gate is
+  // server-side, in POST /api/payments/create-order's
+  // requireVerifiedAddress (server/routes/payments.js), which runs again
+  // regardless of what this check finds.
   async function handleCheckout() {
     if (!cart || !cart.items.length) return;
     const incomplete = cart.items.find((it) => !it.size || !it.from || !it.to);
@@ -88,12 +112,32 @@ export default function CartPage() {
       return;
     }
 
+    setAddressCheckPending(true);
+    setAddressIssue(false);
+    try {
+      const user = await fetchCurrentUser();
+      if (!hasCompleteAddress(user)) {
+        setAddressIssue(true);
+        return;
+      }
+      setConfirmUser(user);
+    } finally {
+      setAddressCheckPending(false);
+    }
+  }
+
+  // The confirmation modal's "CONFIRM & PROCEED TO PAYMENT" — this is
+  // where money actually starts moving. create-order re-derives the
+  // amount from MongoDB and re-validates the address/serviceability
+  // server-side (never trusts this screen), so nothing here can be
+  // manipulated into a different charge.
+  async function handleConfirmAndPay() {
+    if (!cart || !cart.items.length) return;
     setCheckingOut(true);
 
     try {
-      // Amount/order come entirely from the server — it re-prices the
-      // signed-in user's cart from MongoDB, nothing is sent from here.
       const [key_id, order] = await Promise.all([getRazorpayKey(), createRazorpayOrder()]);
+      setConfirmUser(null); // hand off to Razorpay's own modal
 
       const rzp = new window.Razorpay({
         key: key_id,
@@ -125,6 +169,10 @@ export default function CartPage() {
         navigate('/login');
         return;
       }
+      // Covers every server-side re-validation failure too: incomplete/
+      // unserviceable address, an item that stopped being available, a
+      // price/coupon that changed — all surfaced as this same message
+      // with the server's specific reason, never a raw internal error.
       alert(err?.message || 'Something went wrong starting payment. Please try again.');
       setCheckingOut(false);
     }
@@ -219,8 +267,16 @@ export default function CartPage() {
                     onApplyCoupon={handleApplyCoupon}
                     onRemoveCoupon={handleRemoveCoupon}
                     onCheckout={handleCheckout}
-                    checkoutDisabled={checkingOut}
+                    checkoutDisabled={checkingOut || addressCheckPending}
                   />
+                  {addressIssue && (
+                    <div className="text-xs mt-3 px-4 py-3 rounded-sm" style={{ background: 'rgba(248,113,113,0.1)', border: '1px solid rgba(248,113,113,0.3)', color: '#f87171' }}>
+                      Please complete your delivery address before continuing.{' '}
+                      <a href="/account.html" className="underline font-bold" style={{ color: '#f87171' }}>
+                        Edit Address
+                      </a>
+                    </div>
+                  )}
                 </div>
               </div>
             </>
@@ -234,10 +290,24 @@ export default function CartPage() {
             <span className="mcb-label">Estimated Total</span>
             <span className="mcb-total">{fmtRs(cart.totals.total)}</span>
           </div>
-          <button className="checkout-btn" onClick={handleCheckout} disabled={checkingOut}>
-            Checkout
+          <button className="checkout-btn" onClick={handleCheckout} disabled={checkingOut || addressCheckPending}>
+            {addressCheckPending ? 'Checking…' : 'Checkout'}
           </button>
         </div>
+      )}
+
+      {confirmUser && cart && (
+        <ConfirmOrderModal
+          cart={cart}
+          name={`${confirmUser.fname} ${confirmUser.lname}`.trim()}
+          phone={confirmUser.phone}
+          address={confirmUser.address}
+          submitting={checkingOut}
+          submitLabel={checkingOut ? 'Proceeding to payment…' : 'Confirm & Proceed to Payment'}
+          onEditAddress={() => navigate('/account')}
+          onConfirm={handleConfirmAndPay}
+          onClose={() => setConfirmUser(null)}
+        />
       )}
     </div>
   );

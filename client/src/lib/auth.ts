@@ -8,16 +8,54 @@ import { clearFitMatchCache, refreshFitMatchCache } from './fitMatch';
 const USER_KEY = 'sahas_user_data';
 const REMEMBER_KEY = 'sahas_remember_email';
 
+// Structured to match exactly what ShipPrime's real address fields need
+// (see server/services/shipprime.js createForwardShipment) — landmark is
+// the only field that's genuinely optional everywhere in the pipeline.
+export type Address = {
+  houseNumber: string;
+  buildingName: string;
+  street: string;
+  locality: string;
+  landmark: string;
+  city: string;
+  state: string;
+  pincode: string;
+};
+
+export const EMPTY_ADDRESS: Address = {
+  houseNumber: '',
+  buildingName: '',
+  street: '',
+  locality: '',
+  landmark: '',
+  city: '',
+  state: '',
+  pincode: '',
+};
+
 export type StoredUser = {
   fname: string;
   lname: string;
   email: string;
   phone: string;
-  address: string;
-  city: string;
-  pin: string;
+  address: Address;
+  // True only once this exact address passed both the Geoapify
+  // consistency check and ShipPrime serviceability — see
+  // server/services/addressVerification.js. Any edit to the address
+  // clears this until it's re-verified.
+  addressVerified: boolean;
   role: 'user' | 'admin';
 };
+
+export class AuthApiError extends Error {
+  fields?: Record<string, string>;
+  status?: number;
+  constructor(message: string, fields?: Record<string, string>, status?: number) {
+    super(message);
+    this.fields = fields;
+    this.status = status;
+  }
+}
 
 async function parseJsonResponse(res: Response): Promise<any> {
   try {
@@ -89,10 +127,29 @@ export type ProfileInput = {
   fname: string;
   lname: string;
   phone: string;
-  address: string;
-  city: string;
-  pin: string;
+  address: Address;
 };
+
+// Purely advisory for the UI (see server/routes/auth.js's own comment on
+// POST /verify-address) — updateProfile below re-runs the identical check
+// server-side before ever saving, so this never needs to be trusted as
+// the actual gate, only as immediate feedback for the "VERIFY ADDRESS"
+// button.
+export type AddressVerifyResult = { verified: true; city: string; state: string } | { verified: false; fields?: Record<string, string>; error?: string };
+
+export async function verifyAddressRequest(address: Address, phone: string): Promise<AddressVerifyResult> {
+  const res = await fetch('/api/auth/verify-address', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+    credentials: 'include',
+    body: JSON.stringify({ address, phone }),
+  });
+  const data = await parseJsonResponse(res);
+  if (!res.ok || !data?.verified) {
+    return { verified: false, fields: data?.fields, error: data?.error };
+  }
+  return { verified: true, city: data.city, state: data.state };
+}
 
 export async function updateProfile(input: ProfileInput): Promise<StoredUser> {
   const res = await fetch('/api/auth/me', {
@@ -103,9 +160,7 @@ export async function updateProfile(input: ProfileInput): Promise<StoredUser> {
   });
   const data = await parseJsonResponse(res);
   if (!res.ok) {
-    const err: any = new Error(data?.error || 'Could not save your profile. Please try again.');
-    err.status = res.status;
-    throw err;
+    throw new AuthApiError(data?.error || 'Could not save your profile. Please try again.', data?.fields, res.status);
   }
   cacheUser(data.user, Boolean(getRememberedEmail()));
   return data.user;

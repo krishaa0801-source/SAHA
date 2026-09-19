@@ -66,6 +66,10 @@ function toAdminOrder(order) {
     depositNote: order.depositNote ?? '',
     razorpayOrderId: order.razorpayOrderId,
     razorpayPaymentId: order.razorpayPaymentId,
+    // Snapshotted at order time (see models/Order.js shippingAddressSchema)
+    // — the address this specific rental actually shipped to, independent
+    // of whatever the customer's profile address is today.
+    shippingAddress: order.shippingAddress || null,
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
   };
