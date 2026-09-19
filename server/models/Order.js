@@ -4,6 +4,16 @@ const orderSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     productId: { type: String, default: '' },
+    // The specific physical garment this order was fulfilled with (see
+    // models/InventoryUnit.js), snapshotted the moment the order is
+    // created — same principle as basePrice/tierMultiplier below: a later
+    // admin change (or the unit being retired) must never rewrite which
+    // physical item this historical order actually used. Empty string for
+    // every order placed before unit-aware booking shipped — there's no
+    // honest way to know which physical copy fulfilled those, so it's
+    // left blank rather than guessed (see
+    // docs/physical-unit-inventory-feasibility-audit.md Section 13).
+    unitId: { type: String, default: '' },
     name: { type: String, required: true },
     category: { type: String, default: '' },
     size: { type: String, required: true },

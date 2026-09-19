@@ -4,16 +4,28 @@ const mongoose = require('mongoose');
 const Razorpay = require('razorpay');
 const Cart = require('../models/Cart');
 const Order = require('../models/Order');
+const Booking = require('../models/Booking');
 const Payment = require('../models/Payment');
 const Coupon = require('../models/Coupon');
 const requireAuth = require('../middleware/requireAuth');
 const { resolveCart } = require('../services/cartResolver');
 const { findValidCoupon } = require('../services/couponService');
-const { reserveBooking, hasOverlap } = require('../services/booking');
+const { reserveBooking, rollbackReservation, hasAvailableUnit } = require('../services/booking');
 const { paymentLimiter } = require('../middleware/rateLimiters');
 const logger = require('../utils/logger');
 
 const router = express.Router();
+
+// unitId (see models/InventoryUnit.js) is internal inventory bookkeeping —
+// the confirmation response should tell the customer what they booked and
+// when, never which literal physical garment fulfilled it (see
+// docs/physical-unit-inventory-feasibility-audit.md — the admin
+// order/unit views are the only place a Unit ID is ever shown).
+function toCustomerOrder(order) {
+  const obj = order.toObject ? order.toObject() : order;
+  const { unitId, ...rest } = obj;
+  return rest;
+}
 
 const razorpay = new Razorpay({
   key_id: process.env.RAZORPAY_KEY_ID,
@@ -43,10 +55,10 @@ router.post('/create-order', paymentLimiter, requireAuth, async (req, res) => {
 
     // Second early checkpoint: catch a since-booked conflict before any
     // money moves. Still not the race-condition guard — that's
-    // reserveBooking() inside verify-payment's transaction.
+    // reserveBooking() inside fulfillPayment below.
     for (const l of lines) {
-      if (await hasOverlap(l.productId, l.from, l.to)) {
-        return res.status(409).json({ error: `${l.name} is no longer available for the selected dates.` });
+      if (!(await hasAvailableUnit({ productId: l.productId, size: l.size, from: l.from, to: l.to }))) {
+        return res.status(409).json({ error: `${l.name} (size ${l.size}) is no longer available for the selected dates.` });
       }
     }
 
@@ -86,14 +98,27 @@ router.post('/create-order', paymentLimiter, requireAuth, async (req, res) => {
 
 // Shared by /verify-payment and /webhook: once a Payment document has been
 // atomically claimed (created -> paid), this does the actual fulfillment —
-// re-resolve the cart, create Order documents, reserve the booked dates,
-// redeem the coupon, and clear the cart, all inside one transaction. The
-// caller has already verified authenticity (checkout signature or webhook
-// HMAC) and claimed the Payment before this runs.
+// re-resolve the cart, reserve a physical unit + create an Order for each
+// line, redeem the coupon, and clear the cart. The caller has already
+// verified authenticity (checkout signature or webhook HMAC) and claimed
+// the Payment before this runs.
 //
 // Throws with `err.isBookingConflict` set if a date got booked out from
 // under the paid order — callers must treat that as "payment succeeded,
 // fulfillment needs a human," never as a failed payment.
+//
+// NOT one big transaction for the whole cart any more (that was the
+// pre-unit design). Each line's unit reservation now needs its own
+// transaction PER CANDIDATE UNIT it tries (see services/booking.js
+// reserveBooking for why — verified empirically against this project's
+// actual MongoDB cluster: a transaction cannot recover from a caught
+// conflict and keep trying more operations, so "try unit A, on conflict
+// try unit B" has to mean separate transactions, not one). "All lines
+// succeed or none do" is instead enforced as a compensating rollback
+// below: if any line fails after earlier lines already reserved
+// successfully, every earlier line's Order/Booking/BookedDate is deleted,
+// so the observable outcome is identical to the old design — either every
+// line's Order exists, or none of them do.
 async function fulfillPayment({ userId, razorpayOrderId, razorpayPaymentId }) {
   const cart = await Cart.findOne({ user: userId });
   if (!cart || !cart.items.length) {
@@ -109,68 +134,71 @@ async function fulfillPayment({ userId, razorpayOrderId, razorpayPaymentId }) {
   // code that was valid as of this exact moment.
   const appliedCouponCode = cart.coupon;
 
-  // Order creation, booking reservation, and clearing the cart all happen
-  // in one MongoDB transaction: if ANY line's dates have been booked out
-  // from under us since the cart was priced, everything rolls back
-  // together — no orphaned Order with no Booking, no partially emptied
-  // cart. The payment itself already happened and stays marked 'paid'
-  // regardless — see each caller's isBookingConflict handling for why
-  // that's the right call.
-  const session = await mongoose.startSession();
-  let orders = [];
+  const reservedOrders = [];
   try {
-    await session.withTransaction(async () => {
-      orders = [];
-      for (const l of lines) {
-        const [order] = await Order.create(
-          [
-            {
-              user: userId,
-              productId: l.productId,
-              name: l.name,
-              category: l.category,
-              size: l.size,
-              from: l.from,
-              to: l.to,
-              days: l.days,
-              basePrice: l.basePrice,
-              tierMultiplier: l.tierMultiplier,
-              tierLabel: l.tierLabel,
-              rentalTotal: l.lineTotal,
-              securityDeposit: l.lineSecurityDeposit,
-              total: l.lineTotal + l.lineSecurityDeposit,
-              status: 'confirmed',
-              razorpayOrderId,
-              razorpayPaymentId,
-            },
-          ],
-          { session }
-        );
-
-        // The actual race-safe availability check + reservation — see
-        // services/booking.js. Throws (aborting this whole transaction)
-        // if any day in the range was booked by someone else in the
-        // meantime.
-        await reserveBooking({
-          session,
-          productId: l.productId,
-          userId,
+    for (const l of lines) {
+      // The actual race-safe unit selection + reservation — see
+      // services/booking.js. Throws with isBookingConflict if every
+      // candidate unit for this line's product+size is taken.
+      const { order } = await reserveBooking({
+        productId: l.productId,
+        size: l.size,
+        userId,
+        from: l.from,
+        to: l.to,
+        orderFields: {
+          user: userId,
+          name: l.name,
+          category: l.category,
           from: l.from,
           to: l.to,
-          orderId: order._id,
-        });
-
-        orders.push(order);
+          days: l.days,
+          basePrice: l.basePrice,
+          tierMultiplier: l.tierMultiplier,
+          tierLabel: l.tierLabel,
+          rentalTotal: l.lineTotal,
+          securityDeposit: l.lineSecurityDeposit,
+          total: l.lineTotal + l.lineSecurityDeposit,
+          status: 'confirmed',
+          razorpayOrderId,
+          razorpayPaymentId,
+        },
+      });
+      reservedOrders.push(order);
+    }
+  } catch (err) {
+    if (err.isBookingConflict) {
+      // Undo every line that DID succeed before this one failed — see the
+      // function comment above for why this, not a shared transaction, is
+      // what "all or nothing" means now.
+      for (const order of reservedOrders) {
+        const booking = await Booking.findOne({ orderId: order._id }).select('_id').lean();
+        if (booking) {
+          await rollbackReservation({ orderId: order._id, bookingId: booking._id });
+        } else {
+          // Should not happen (reserveBooking always creates Order+Booking
+          // together) — but never leave an orphaned Order lying around if
+          // it somehow does.
+          await Order.deleteOne({ _id: order._id });
+        }
       }
+    }
+    throw err;
+  }
 
-      // Redemption is counted here, atomically with order creation, so a
-      // usage-limited code can never be over-redeemed by a race. This is
-      // a best-effort re-check, not a guard that can abort the
-      // transaction: by this point Razorpay has genuinely been charged
-      // and the rental is being fulfilled, so an extremely narrow race
-      // (someone else exhausting the limit between create-order and
-      // here) just means this one redemption silently isn't counted —
-      // never worth unwinding an already-paid order over.
+  // Coupon redemption + cart clear — only needs to be atomic with itself
+  // now, not with the reservations above (each of which is already its
+  // own committed transaction by this point).
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      // Redemption is counted here so a usage-limited code can never be
+      // over-redeemed by a race. Best-effort, not a guard that can abort
+      // anything — by this point Razorpay has genuinely been charged and
+      // every line is reserved, so an extremely narrow race (someone else
+      // exhausting the limit between create-order and here) just means
+      // this one redemption silently isn't counted — never worth
+      // unwinding an already-paid, already-reserved order over.
       if (appliedCouponCode) {
         const base = lines.reduce((sum, l) => sum + l.lineSubtotal + l.lineRentalCharge, 0);
         const { coupon } = await findValidCoupon(appliedCouponCode, {
@@ -196,7 +224,7 @@ async function fulfillPayment({ userId, razorpayOrderId, razorpayPaymentId }) {
     await session.endSession();
   }
 
-  return orders;
+  return reservedOrders;
 }
 
 // Verifies the Razorpay signature, then — and only then — creates the
@@ -258,7 +286,7 @@ router.post('/verify-payment', paymentLimiter, requireAuth, async (req, res) => 
       });
       if (existing) {
         const orders = await Order.find({ razorpayOrderId: razorpay_order_id, razorpayPaymentId: razorpay_payment_id });
-        return res.json({ success: true, orders });
+        return res.json({ success: true, orders: orders.map(toCustomerOrder) });
       }
       return res.status(400).json({ success: false, error: 'This payment has already been processed or is invalid.' });
     }
@@ -284,7 +312,7 @@ router.post('/verify-payment', paymentLimiter, requireAuth, async (req, res) => 
       throw err;
     }
 
-    res.json({ success: true, orders });
+    res.json({ success: true, orders: orders.map(toCustomerOrder) });
   } catch (err) {
     logger.error('verify-payment error:', err);
     res.status(500).json({ error: 'Payment succeeded but we could not save your rental. Please contact support.' });

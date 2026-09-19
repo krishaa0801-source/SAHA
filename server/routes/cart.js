@@ -7,7 +7,7 @@ const handleValidationErrors = require('../middleware/validate');
 const { priceLine } = require('../services/pricing');
 const { resolveCart } = require('../services/cartResolver');
 const { findValidCoupon } = require('../services/couponService');
-const { hasOverlap } = require('../services/booking');
+const { hasAvailableUnit } = require('../services/booking');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -97,9 +97,11 @@ router.post('/items', addItemValidators, handleValidationErrors, async (req, res
     // Early, friendly rejection — not the race-condition guard (that's
     // reserveBooking() at actual checkout time), just fast feedback so
     // the overwhelming majority of conflicts are caught before anyone
-    // even starts paying.
-    if (await hasOverlap(product._id, from, to)) {
-      return res.status(409).json({ error: `${product.name} is already booked for part of that date range. Try different dates.` });
+    // even starts paying. Unit-aware: "available" now means "at least
+    // one physical unit of THIS size is free for these dates," not just
+    // "the product exists" — see services/booking.js hasAvailableUnit.
+    if (from && to && !(await hasAvailableUnit({ productId: product._id, size, from, to }))) {
+      return res.status(409).json({ error: `${product.name} (size ${size}) isn't available for that date range. Try different dates or a different size.` });
     }
 
     const cart = await getOrCreateCart(req.session.userId);
@@ -135,11 +137,13 @@ router.patch('/items/:cartId', patchItemValidators, handleValidationErrors, asyn
     if (line.error) {
       return res.status(400).json({ error: line.error });
     }
-    // Only re-check availability when the dates actually changed — a
-    // plain qty/size edit doesn't need it, and the authoritative check
-    // still happens at checkout regardless.
-    if ((from !== undefined || to !== undefined) && (await hasOverlap(product._id, nextFrom, nextTo))) {
-      return res.status(409).json({ error: `${product.name} is already booked for part of that date range. Try different dates.` });
+    // Only re-check availability when the dates or size actually changed
+    // (a size change matters now — availability is unit-and-size-specific,
+    // see services/booking.js — a plain qty edit needs neither), and the
+    // authoritative check still happens at checkout regardless.
+    const datesOrSizeChanged = from !== undefined || to !== undefined || size !== undefined;
+    if (datesOrSizeChanged && nextFrom && nextTo && !(await hasAvailableUnit({ productId: product._id, size: nextSize, from: nextFrom, to: nextTo }))) {
+      return res.status(409).json({ error: `${product.name} (size ${nextSize}) isn't available for that date range. Try different dates or a different size.` });
     }
 
     item.size = nextSize;

@@ -1228,6 +1228,14 @@ function openSidebar(it,pieceEl){
       <div class="v" style="font-size:1.3rem;font-weight:700;color:var(--cream)">₹${it.securityDeposit.toLocaleString('en-IN')}</div>
     </div>
     <p class="deposit-note">The security deposit is fully refundable after the outfit is returned in its original condition.</p>
+    <div class="spec" style="margin:18px 0 4px"><div class="k">Delivery PIN Code</div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <input type="text" id="deliveryPinInput" maxlength="6" inputmode="numeric" placeholder="e.g. 411001"
+          style="flex:1;min-width:0;padding:10px 12px;border-radius:6px;border:1px solid rgba(201,163,107,.3);background:rgba(255,255,255,.04);color:var(--cream);font-size:.85rem">
+        <button class="btn btn-ghost" id="checkDeliveryBtn" style="padding:0 18px;white-space:nowrap">Check</button>
+      </div>
+      <div class="cal-note" id="deliveryPinResult" role="status"></div>
+    </div>
     <h3 class="section-title">Choose your dates</h3>
     <div class="calendar" id="cal"></div>
     <div class="price-card" id="priceCard">
@@ -1257,6 +1265,7 @@ function openSidebar(it,pieceEl){
     inner.querySelectorAll('.size-dot.sel').forEach(x=>x.classList.remove('sel'));
     d.classList.add('sel');
     selectedSize=d.textContent.trim();
+    cal.setSize(selectedSize);
   }));
   renderFitMatch();
   // Shows the shopper's saved Fit Match recommendation for THIS product's
@@ -1282,6 +1291,7 @@ function openSidebar(it,pieceEl){
       inner.querySelectorAll('.size-dot.sel').forEach(x=>x.classList.remove('sel'));
       dot.classList.add('sel');
       selectedSize=size;
+      cal.setSize(size);
       return true;
     };
     if(it.sizes.includes(rec)){
@@ -1302,6 +1312,30 @@ function openSidebar(it,pieceEl){
   }
   const cartBtn=document.getElementById('cartBtn');
   const cal=new RentalCalendar(document.getElementById('cal'),it);
+  const pinInput=document.getElementById('deliveryPinInput');
+  const pinResult=document.getElementById('deliveryPinResult');
+  const checkDeliveryBtn=document.getElementById('checkDeliveryBtn');
+  async function runDeliveryCheck(){
+    const pin=pinInput.value.trim();
+    if(!/^[1-9]\d{5}$/.test(pin)){
+      pinResult.textContent='Enter a valid 6-digit PIN code.';
+      return;
+    }
+    checkDeliveryBtn.disabled=true;checkDeliveryBtn.textContent='Checking…';
+    pinResult.textContent='';
+    const result=await VaultAPI.checkDeliveryBuffer(pin);
+    checkDeliveryBtn.disabled=false;checkDeliveryBtn.textContent='Check';
+    if(!inner.isConnected)return; // sidebar closed/reopened while this was in flight
+    if(!result.ok){
+      pinResult.textContent=`✕ ${result.error}`;
+      cal.setDeliveryBuffer(null);
+      return;
+    }
+    pinResult.textContent=`✓ Delivers to ${result.city}, ${result.state} — estimated ${result.minTransitDays}–${result.maxTransitDays} day transit`;
+    cal.setDeliveryBuffer(result.dispatchBufferDays);
+  }
+  checkDeliveryBtn.addEventListener('click',runDeliveryCheck);
+  pinInput.addEventListener('keydown',(e)=>{if(e.key==='Enter'){e.preventDefault();runDeliveryCheck();}});
   cartBtn.addEventListener('click',()=>{
     const turningOn=!CartStore.hasItem(it.id);
     if(turningOn){
@@ -1375,10 +1409,45 @@ class RentalCalendar{
     this.year=now.getFullYear();this.month=now.getMonth();
     this.minYM=this.year*12+this.month;
     this.start=null;this.end=null;
+    // Availability is per-SIZE now — two units of the same product can have
+    // totally different real availability (server/services/booking.js) — so
+    // the calendar can't show anything meaningful until a size is chosen.
+    // See setSize() below, called from the size-dot handlers in openSidebar.
+    this.size=null;
+    // Resolved ONCE per PIN check (see the "Check" button handler in
+    // openSidebar, and VaultAPI.checkDeliveryBuffer) — never re-fetched on
+    // month navigation. Every subsequent render() just applies this number
+    // with plain date math, per docs/delivery-logistics-feasibility-audit.md
+    // Section 15's "don't call Google/ShipPrime per calendar day" rule.
+    this.dispatchBufferDays=null;
     this.render();
   }
+  // Called whenever the shopper picks (or Fit Match auto-picks) a size dot.
+  // A size change invalidates any previously chosen date range — the unit
+  // that made those dates valid for the OLD size says nothing about the
+  // NEW size's availability — so the selection is cleared and the calendar
+  // re-fetches from scratch.
+  setSize(size){
+    if(this.size===size)return;
+    this.size=size;this.start=null;this.end=null;
+    this.render();
+    this.updatePrice();
+  }
+  // Called once after a successful GET /api/location/delivery-buffer check
+  // (see openSidebar's checkDeliveryBtn handler). A changed buffer can
+  // invalidate a previously picked start date (it might now be too soon to
+  // dispatch), so the selection is cleared, same as a size change.
+  setDeliveryBuffer(days){
+    this.dispatchBufferDays=days;this.start=null;this.end=null;
+    this.render();
+    this.updatePrice();
+  }
   async render(){
-    const days=await VaultAPI.fetchAvailability(this.item.id,this.year,this.month);
+    if(!this.size){
+      this.host.innerHTML=`<div class="cal-note" role="status" style="padding:24px 0;text-align:center">Select a size above to see available dates.</div>`;
+      return;
+    }
+    const days=await VaultAPI.fetchAvailability(this.item.id,this.size,this.year,this.month);
     const first=new Date(this.year,this.month,1);
     const label=first.toLocaleDateString('en-IN',{month:'long',year:'numeric'});
     let html=`
@@ -1390,16 +1459,27 @@ class RentalCalendar{
       <div class="cal-grid">${['S','M','T','W','T','F','S'].map(d=>`<span class="cal-dow">${d}</span>`).join('')}`;
     for(let i=0;i<first.getDay();i++)html+='<span class="day pad"></span>';
     const today=new Date();today.setHours(0,0,0,0);
+    // The earliest calendar day that could realistically be dispatched in
+    // time, given the resolved buffer — pure client-side date math from a
+    // number already fetched once (see setDeliveryBuffer above), never a
+    // fresh API call. Matches server/services/logisticsBuffer.js
+    // earliestStartDate()'s same "today + dispatchBufferDays" logic.
+    const earliestFeasible=this.dispatchBufferDays==null?null:+today+this.dispatchBufferDays*864e5;
     days.forEach(d=>{
       const t=+new Date(d.date);
       // "booked"/"available" come from the real MongoDB availability API
-      // (see VaultAPI.fetchAvailability below); "blocked" (past dates)
-      // is a pure UI concern computed here, not an inventory state.
+      // (see VaultAPI.fetchAvailability below); "blocked" (past dates) and
+      // "partial" (too soon to dispatch given the delivery PIN) are pure
+      // UI/logistics concerns computed here, not inventory states — the
+      // unit itself is genuinely free on a "partial" day, it just can't be
+      // dispatched and arrive in time for this particular PIN.
       let cls=t<+today?'blocked':d.status,sel='';
+      if(cls==='available'&&earliestFeasible!==null&&t<earliestFeasible)cls='partial';
       if(this.start&&this.end&&t>this.start&&t<this.end)sel=' in-range';
       if(t===this.start||t===this.end)sel=' sel';
-      const dis=(cls==='booked'||cls==='blocked')?'disabled':'';
-      html+=`<button class="day ${cls}${sel}" data-t="${t}" ${dis} aria-label="${d.date}, ${cls}">${new Date(d.date).getDate()}</button>`;
+      const dis=(cls==='booked'||cls==='blocked'||cls==='partial')?'disabled':'';
+      const label=cls==='partial'?`${d.date}, too soon to deliver`:`${d.date}, ${cls}`;
+      html+=`<button class="day ${cls}${sel}" data-t="${t}" ${dis} aria-label="${label}">${new Date(d.date).getDate()}</button>`;
     });
     html+=`</div>
       <div class="cal-legend">
@@ -1407,6 +1487,7 @@ class RentalCalendar{
         <span class="leg"><i style="background:var(--busy)"></i>Booked</span>
         <span class="leg"><i style="background:var(--gold)"></i>Selected</span>
         <span class="leg"><i style="background:var(--blocked)"></i>Blocked</span>
+        ${this.dispatchBufferDays!=null?'<span class="leg"><i style="background:var(--partial)"></i>Too Soon to Deliver</span>':''}
       </div>
       <div class="cal-note" id="calNote" role="status"></div>`;
     this.host.innerHTML=html;
@@ -1422,7 +1503,7 @@ class RentalCalendar{
   async pickDate(t){
     let msg='';
     if(this.start&&!this.end&&t>this.start){
-      const clean=await VaultAPI.isRangeFree(this.item.id,this.start,t);
+      const clean=await VaultAPI.isRangeFree(this.item.id,this.size,this.start,t);
       if(!clean){this.note('That range crosses a booked date — try a shorter window.');return}
       this.end=t;
     }else{this.start=t;this.end=null;msg='Now pick a return date.'}
@@ -1446,12 +1527,10 @@ class RentalCalendar{
     if(tierTable)tierTable.querySelectorAll('.tier-row').forEach(r=>r.classList.toggle('active',r.dataset.label===tier.label));
     rentBtn.disabled=false;
     rentBtn.onclick=()=>{
-      const sizeEl=inner.querySelector('.size-dot.sel');
-      const size=sizeEl?sizeEl.textContent.trim():null;
-      if(!size){alert('Please select a size to continue.');return}
+      if(!this.size){alert('Please select a size to continue.');return}
       VaultAPI.createBooking({
         itemId:this.item.id,name:this.item.name,brand:this.item.brand,image:this.item.image||null,
-        price:this.item.price,sizes:this.item.sizes,size,
+        price:this.item.price,sizes:this.item.sizes,size:this.size,
         start:s.toISOString().slice(0,10),end:e.toISOString().slice(0,10),days:daysN,total
       });
     };
@@ -1459,26 +1538,30 @@ class RentalCalendar{
 }
 
 /* =====================================================
-   VaultAPI — backed by the real MongoDB booking system
-   (server/models/Booking.js, server/models/BookedDate.js,
+   VaultAPI — backed by the real MongoDB booking system (server/models/
+   Booking.js, server/models/BookedDate.js, server/models/InventoryUnit.js,
    server/services/booking.js):
-     GET /api/products/:id/availability?year&month(1-12)
+     GET /api/products/:id/availability?size&year&month(1-12)
          → { days: [{date:'YYYY-MM-DD', status:'available'|'booked'}] }
-   The actual reject-overlapping-bookings + race-condition guard lives
+   `size` is required now — availability is per physical-unit-size, not
+   just per product (a size with no rentable unit shows every day
+   'booked'; a different size of the same product can be wide open). The
+   actual reject-overlapping-bookings + race-condition guard lives
    server-side (reserveBooking() in services/booking.js, used inside
-   verify-payment's transaction) — this calendar just reflects it.
+   fulfillPayment) — this calendar just reflects it.
 ===================================================== */
 const VaultAPI={
-  async fetchAvailability(itemId,year,month){
-    const res=await fetch(`/api/products/${encodeURIComponent(itemId)}/availability?year=${year}&month=${month+1}`);
+  async fetchAvailability(itemId,size,year,month){
+    if(!size)return [];
+    const res=await fetch(`/api/products/${encodeURIComponent(itemId)}/availability?size=${encodeURIComponent(size)}&year=${year}&month=${month+1}`);
     if(!res.ok)return [];
     const data=await res.json();
     return data.days||[];
   },
-  async isRangeFree(itemId,startT,endT){
+  async isRangeFree(itemId,size,startT,endT){
     // Timestamps are UTC midnights derived from 'YYYY-MM-DD' — stay in UTC throughout.
     for(let d=new Date(startT);+d<=endT;d.setUTCDate(d.getUTCDate()+1)){
-      const days=await this.fetchAvailability(itemId,d.getUTCFullYear(),d.getUTCMonth());
+      const days=await this.fetchAvailability(itemId,size,d.getUTCFullYear(),d.getUTCMonth());
       const dateKey=d.toISOString().slice(0,10);
       const hit=days.find(x=>x.date===dateKey);
       if(hit&&hit.status==='booked')return false;
@@ -1496,6 +1579,18 @@ const VaultAPI={
     CartStore.addOrUpdate(entry);
     syncCartAdd(entry);
     window.location.href = '/cart';
+  },
+  // GET /api/location/delivery-buffer — resolves Geoapify + ShipPrime +
+  // admin prep-days into one dispatchBufferDays number for this PIN (see
+  // server/services/logisticsBuffer.js). Called once per "Check" click,
+  // never per calendar render — see RentalCalendar.setDeliveryBuffer.
+  async checkDeliveryBuffer(pin){
+    const res=await fetch(`/api/location/delivery-buffer?pin=${encodeURIComponent(pin)}`);
+    const data=await res.json().catch(()=>null);
+    if(!res.ok||!data||!data.ok){
+      return {ok:false,error:(data&&data.error)||'Could not check delivery for this PIN.'};
+    }
+    return data;
   }
 };
 

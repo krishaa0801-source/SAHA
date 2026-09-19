@@ -3,12 +3,27 @@ const mongoose = require('mongoose');
 const { body } = require('express-validator');
 const Order = require('../../models/Order');
 const handleValidationErrors = require('../../middleware/validate');
+const { cancelBookingForOrder, completeBookingForOrder } = require('../../services/booking');
 const logger = require('../../utils/logger');
 
 const router = express.Router();
 
 const ORDER_STATUSES = ['confirmed', 'completed', 'cancelled'];
 const DEPOSIT_ACTIONS = ['refund_full', 'refund_partial', 'forfeit'];
+
+// 'confirmed' is the only status anything can still leave — 'completed'
+// and 'cancelled' are terminal. Without this, the previous unconditional
+// `order.status = req.body.status` let an admin flip a completed order
+// straight to 'cancelled' (or back), which — once cancelling actually
+// released booking dates below — would have let a finished, historical
+// rental's (already-past) days be "released" by mistake. Each status is
+// also listed as a valid target of itself so a repeat PATCH is a no-op,
+// not a rejected request.
+const VALID_STATUS_TRANSITIONS = {
+  confirmed: ['confirmed', 'completed', 'cancelled'],
+  completed: ['completed'],
+  cancelled: ['cancelled'],
+};
 
 // depositNote is intentionally included here — this is the admin-only
 // surface. Customers never see it (see routes/orders.js's .select('-depositNote')).
@@ -27,6 +42,12 @@ function toAdminOrder(order) {
     id: order._id,
     user: order.user,
     productId: order.productId,
+    // The physical garment this order was actually fulfilled with (see
+    // models/InventoryUnit.js) — '' for every order placed before
+    // unit-aware booking shipped, since there's no honest way to know
+    // which physical copy fulfilled those (see
+    // docs/physical-unit-inventory-feasibility-audit.md Section 13).
+    unitId: order.unitId ?? '',
     name: order.name,
     category: order.category,
     size: order.size,
@@ -104,10 +125,44 @@ router.patch(
     try {
       const order = await Order.findById(req.params.id);
       if (!order) return res.status(404).json({ error: 'Order not found.' });
-      order.status = req.body.status;
-      await order.save();
+
+      const nextStatus = req.body.status;
+      const allowed = VALID_STATUS_TRANSITIONS[order.status] || [];
+      if (!allowed.includes(nextStatus)) {
+        return res.status(400).json({ error: `Cannot change status from "${order.status}" to "${nextStatus}".` });
+      }
+
+      // Same status re-sent (e.g. a duplicate click) — nothing to change
+      // and, critically, nothing to release again.
+      if (nextStatus === order.status) {
+        return res.json({ order: toAdminOrder(order) });
+      }
+
+      // Order status and the booking-release/complete side effect must
+      // land together or not at all — a crash between the two would
+      // otherwise leave an order marked 'cancelled' whose dates are still
+      // blocked (or the reverse), silently corrupting availability.
+      const session = await mongoose.startSession();
+      try {
+        await session.withTransaction(async () => {
+          order.status = nextStatus;
+          await order.save({ session });
+
+          if (nextStatus === 'cancelled') {
+            await cancelBookingForOrder({ session, orderId: order._id });
+          } else if (nextStatus === 'completed') {
+            await completeBookingForOrder({ session, orderId: order._id });
+          }
+        });
+      } finally {
+        await session.endSession();
+      }
+
       res.json({ order: toAdminOrder(order) });
     } catch (err) {
+      if (err.isInvalidBookingTransition) {
+        return res.status(400).json({ error: err.message });
+      }
       logger.error('Update order status error:', err);
       res.status(500).json({ error: 'Could not update the order. Please try again.' });
     }

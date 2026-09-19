@@ -67,4 +67,18 @@ const paymentLimiter = rateLimit({
   },
 });
 
-module.exports = { loginLimiter, signupLimiter, apiLimiter, uploadLimiter, paymentLimiter };
+// PIN/location lookups (server/routes/location.js) can fall through to a
+// real, quota-metered Geoapify call on a cache miss — tighter than the
+// broad apiLimiter so a scripted loop of distinct/fake PINs can't run up
+// API cost, while a real shopper checking a handful of PINs never notices.
+const locationLimiter = rateLimit({
+  windowMs: 15 * MINUTE,
+  limit: 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  handler: (req, res) => {
+    res.status(429).json({ error: 'Too many location checks. Please wait a few minutes and try again.' });
+  },
+});
+
+module.exports = { loginLimiter, signupLimiter, apiLimiter, uploadLimiter, paymentLimiter, locationLimiter };

@@ -12,8 +12,14 @@ const router = express.Router();
 router.get('/', requireAuth, async (req, res) => {
   try {
     // depositNote is an internal admin reason (see routes/admin/orders.js)
-    // — never sent to the customer who placed the order.
-    const orders = await Order.find({ user: req.session.userId }).select('-depositNote').sort({ createdAt: -1 }).lean();
+    // — never sent to the customer who placed the order. unitId (see
+    // models/InventoryUnit.js) is likewise internal inventory bookkeeping,
+    // not something a customer needs or should see — the admin
+    // order/unit views are the only place it's exposed (see
+    // docs/physical-unit-inventory-feasibility-audit.md Section: "Product
+    // Page" — customers see the product and dates they booked, never
+    // which literal physical copy fulfilled it).
+    const orders = await Order.find({ user: req.session.userId }).select('-depositNote -unitId').sort({ createdAt: -1 }).lean();
     res.json({
       // rentalTotal/depositStatus/etc. were added to the schema after
       // real orders already existed — those older documents were never

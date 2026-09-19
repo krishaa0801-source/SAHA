@@ -22,6 +22,7 @@ const OrdersPage = lazy(() => import('./pages/admin/OrdersPage'));
 const ProductsPage = lazy(() => import('./pages/admin/ProductsPage'));
 const ProductFormPage = lazy(() => import('./pages/admin/ProductFormPage'));
 const RodOrderPage = lazy(() => import('./pages/admin/RodOrderPage'));
+const UnitsPage = lazy(() => import('./pages/admin/UnitsPage'));
 const CategoriesPage = lazy(() => import('./pages/admin/CategoriesPage'));
 const ReviewsPage = lazy(() => import('./pages/admin/ReviewsPage'));
 const CouponsPage = lazy(() => import('./pages/admin/CouponsPage'));
@@ -120,6 +121,14 @@ export default function App() {
           element={
             <Suspense fallback={null}>
               <RodOrderPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="units"
+          element={
+            <Suspense fallback={null}>
+              <UnitsPage />
             </Suspense>
           }
         />

@@ -55,7 +55,10 @@ export default function OrderTable({ orders, busyId, onStatusChange, onManageDep
             <tr key={o.id} className={busyId === o.id ? 'busy' : ''}>
               <td>
                 <div className="admin-table-name">{o.name}</div>
-                <div className="admin-table-brand">Size {o.size}</div>
+                <div className="admin-table-brand">
+                  Size {o.size}
+                  {o.unitId ? ` — Unit ${o.unitId}` : ''}
+                </div>
               </td>
               <td>
                 {o.user ? (

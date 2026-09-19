@@ -10,6 +10,10 @@ export type AdminOrder = {
   id: string;
   user: { id: string; name: string; email: string } | null;
   productId: string;
+  // The physical garment this order was fulfilled with (see
+  // server/models/InventoryUnit.js) — '' for orders placed before
+  // unit-aware booking shipped.
+  unitId: string;
   name: string;
   category: string;
   size: string;

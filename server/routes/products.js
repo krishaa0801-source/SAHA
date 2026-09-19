@@ -4,16 +4,25 @@ const Review = require('../models/Review');
 const { getMonthAvailability } = require('../services/booking');
 const { buildProductFilter, buildProductSort } = require('../services/productQuery');
 const { productIdsOnRod, rodsForProducts } = require('../services/rodOrder');
+const { availableSizesForProducts } = require('../services/unitInventory');
 const { getDetailImage, withAutoFormat } = require('../utils/productImage');
+const { SIZE_ENUM } = require('../models/Product');
 
 const router = express.Router();
 
 // Shapes a Product doc for public consumption: `sizes` becomes
-// [{size, available}] (available = quantity > 0 — see models/Product.js
-// for why quantity itself is never exposed to shoppers), and the first
-// gallery image doubles as the detail/thumbnail photo, matching the "first
-// image becomes thumbnail automatically" rule.
-function toPublicProduct(product, rods) {
+// [{size, available}]. `product.sizes` (Product.sizes[].quantity > 0) still
+// decides which sizes this listing is OFFERED in — that's an admin/catalog
+// decision — but `available` now comes from `availableSizeSet`, a live
+// InventoryUnit lookup (see services/unitInventory.js
+// availableSizesForProducts), not the static quantity number. A size can
+// be offered but show unavailable if every physical unit of that size is
+// currently rented/cleaning/damaged/etc. — see
+// docs/physical-unit-inventory-feasibility-audit.md Section 8/18 for why
+// quantity stopped being the authoritative signal. The first gallery image
+// doubles as the detail/thumbnail photo, matching the "first image becomes
+// thumbnail automatically" rule.
+function toPublicProduct(product, rods, availableSizeSet) {
   const gallery = [...product.galleryImages].sort((a, b) => a.order - b.order);
   return {
     id: product._id,
@@ -35,7 +44,7 @@ function toPublicProduct(product, rods) {
     description: product.description,
     price: product.price,
     securityDeposit: product.securityDeposit || 0,
-    sizes: product.sizes.map((s) => ({ size: s.size, available: s.quantity > 0 })),
+    sizes: product.sizes.map((s) => ({ size: s.size, available: s.quantity > 0 && Boolean(availableSizeSet?.has(s.size)) })),
     image: withAutoFormat(product.image),
     detailImage: withAutoFormat(getDetailImage(product)),
     // The 400px twin of detailImage, when detailImage came from an actual
@@ -64,13 +73,16 @@ router.get('/', async (req, res) => {
     const products = await Product.find(filter).sort(sort).limit(500).lean();
     // ONE extra query for the whole catalogue's rod assignments — the page
     // groups them into rods itself, so there is no per-product lookup.
-    const rodMap = await rodsForProducts(products.map((p) => p._id));
+    const [rodMap, availableSizesMap] = await Promise.all([
+      rodsForProducts(products.map((p) => p._id)),
+      availableSizesForProducts(products.map((p) => p._id)),
+    ]);
     // Short, public cache: the catalog only changes when an admin
     // adds/edits a product, same trade-off as GET /api/reviews (server/
     // routes/reviews.js). Caches per full URL, so each distinct filter/
     // sort query string gets its own cached response.
     res.set('Cache-Control', 'public, max-age=60');
-    res.json({ products: products.map((p) => toPublicProduct(p, rodMap.get(String(p._id)))) });
+    res.json({ products: products.map((p) => toPublicProduct(p, rodMap.get(String(p._id)), availableSizesMap.get(p._id))) });
   } catch (err) {
     res.status(500).json({ error: 'Could not load products. Please try again.' });
   }
@@ -82,8 +94,11 @@ router.get('/:id', async (req, res) => {
     if (!product) {
       return res.status(404).json({ error: 'Product not found.' });
     }
-    const rodMap = await rodsForProducts([product._id]);
-    res.json({ product: toPublicProduct(product, rodMap.get(String(product._id))) });
+    const [rodMap, availableSizesMap] = await Promise.all([
+      rodsForProducts([product._id]),
+      availableSizesForProducts([product._id]),
+    ]);
+    res.json({ product: toPublicProduct(product, rodMap.get(String(product._id)), availableSizesMap.get(product._id)) });
   } catch (err) {
     res.status(500).json({ error: 'Could not load this product. Please try again.' });
   }
@@ -116,14 +131,22 @@ router.get('/:id/reviews', async (req, res) => {
 });
 
 // Public — browsing availability doesn't require being signed in.
-// Returns every day of the requested month with its real booking
-// status, backed by MongoDB (see services/booking.js) instead of the
-// old client-side random mock.
+// Returns every day of the requested month with its real booking status,
+// backed by MongoDB (see services/booking.js). Availability is now
+// per-SIZE, not just per-product — a product's sizes can have completely
+// different physical-unit availability (see
+// docs/physical-unit-inventory-feasibility-audit.md Section 8) — so a
+// `size` query param is required, not optional.
 router.get('/:id/availability', async (req, res) => {
   try {
     const product = await Product.findOne({ _id: req.params.id, status: { $ne: 'hidden' } });
     if (!product) {
       return res.status(404).json({ error: 'Product not found.' });
+    }
+
+    const size = String(req.query.size || '');
+    if (!SIZE_ENUM.includes(size)) {
+      return res.status(400).json({ error: 'A valid size query param is required.' });
     }
 
     const year = parseInt(req.query.year, 10);
@@ -132,7 +155,7 @@ router.get('/:id/availability', async (req, res) => {
       return res.status(400).json({ error: 'Valid year and month (1-12) query params are required.' });
     }
 
-    const days = await getMonthAvailability(req.params.id, year, month - 1);
+    const days = await getMonthAvailability(req.params.id, size, year, month - 1);
     res.json({ days });
   } catch (err) {
     res.status(500).json({ error: 'Could not load availability. Please try again.' });
