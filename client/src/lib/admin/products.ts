@@ -22,8 +22,32 @@ export type AdminProduct = {
   image: string;
   galleryImages: GalleryImage[];
   status: ProductStatus;
+  // 1-based slot on this product's PRIMARY rod (its category) — null only
+  // for products that predate rod ordering. See server/services/rodOrder.js.
+  rodPosition: number | null;
+  // Every rod this one garment hangs on, primary first. One product record,
+  // many rods — see server/models/RodAssignment.js.
+  rods: string[];
   createdAt: string;
   updatedAt: string;
+};
+
+// The trimmed product shape the Rod Order screen works with.
+export type RodProduct = {
+  id: string;
+  name: string;
+  brand: string;
+  image: string;
+  status: ProductStatus;
+  rodPosition: number | null;
+  // The other rods this garment also hangs on — reordering this rod leaves
+  // its position on all of them untouched.
+  rods: string[];
+};
+
+export type Rod = {
+  category: { name: string; slug: string };
+  products: RodProduct[];
 };
 
 export type ProductListParams = {
@@ -37,7 +61,12 @@ export type ProductListParams = {
 
 export type ProductFormFields = {
   name: string;
+  // The product's primary rod. Keeps every existing meaning (it is
+  // snapshotted onto orders and is what coupon category restrictions match)
+  // and is always part of `rods`.
   category: string;
+  // The complete set of rods this garment hangs on.
+  rods: string[];
   brand: string;
   description: string;
   price: number;
@@ -50,9 +79,14 @@ export type GalleryEntry = { type: 'existing'; url: string; thumbnailUrl: string
 
 export class AdminApiError extends Error {
   fields?: Record<string, string>;
-  constructor(message: string, fields?: Record<string, string>) {
+  // HTTP status, so a caller can tell a validation failure from a
+  // conflict (409 — e.g. another admin changed a rod mid-reorder) without
+  // string-matching the message.
+  status?: number;
+  constructor(message: string, fields?: Record<string, string>, status?: number) {
     super(message);
     this.fields = fields;
+    this.status = status;
   }
 }
 
@@ -74,7 +108,7 @@ async function jsonRequest<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
   });
   const data = await parseJsonResponse(res);
-  if (!res.ok) throw new AdminApiError(data?.error || 'Something went wrong. Please try again.', data?.fields);
+  if (!res.ok) throw new AdminApiError(data?.error || 'Something went wrong. Please try again.', data?.fields, res.status);
   return data as T;
 }
 
@@ -86,7 +120,7 @@ async function multipartRequest<T>(path: string, method: 'POST' | 'PUT', formDat
     body: formData,
   });
   const data = await parseJsonResponse(res);
-  if (!res.ok) throw new AdminApiError(data?.error || 'Something went wrong. Please try again.', data?.fields);
+  if (!res.ok) throw new AdminApiError(data?.error || 'Something went wrong. Please try again.', data?.fields, res.status);
   return data as T;
 }
 
@@ -94,6 +128,9 @@ function buildProductFormData(fields: ProductFormFields, hangerFile: File | null
   const fd = new FormData();
   fd.append('name', fields.name);
   fd.append('category', fields.category);
+  // JSON array of rod slugs, same shape as `sizes` — the whole rod set is
+  // saved in ONE request, not one request per rod.
+  fd.append('rods', JSON.stringify(fields.rods));
   fd.append('brand', fields.brand);
   fd.append('description', fields.description);
   fd.append('price', String(fields.price));
@@ -168,4 +205,21 @@ export async function unarchiveProduct(id: string): Promise<AdminProduct> {
 export async function duplicateProduct(id: string): Promise<AdminProduct> {
   const data = await jsonRequest<{ product: AdminProduct }>(`/${id}/duplicate`, { method: 'POST' });
   return data.product;
+}
+
+// One rod (= one category), already normalized to a sequential 1..N by the
+// server. See server/routes/admin/products.js GET /rod-order.
+export async function fetchRod(categorySlug: string): Promise<Rod> {
+  return jsonRequest<Rod>(`/rod-order?category=${encodeURIComponent(categorySlug)}`);
+}
+
+// Saves the whole rod in ONE request — `order` is the complete list of the
+// rod's product ids in their new order, not a per-item position update. The
+// server rejects anything that isn't an exact permutation of the rod
+// (409), which is how a stale list from a second admin is caught.
+export async function saveRodOrder(categorySlug: string, order: string[]): Promise<Rod> {
+  return jsonRequest<Rod>('/rod-order', {
+    method: 'PUT',
+    body: JSON.stringify({ category: categorySlug, order }),
+  });
 }

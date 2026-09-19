@@ -3,6 +3,24 @@
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<!-- Favicons — generated from assets/logo.png (emblem on deep-aubergine).
+     Google Search looks for a square icon whose size is a multiple of 48px. -->
+<link rel="icon" href="/favicon.ico" sizes="any"/>
+<link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png"/>
+<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png"/>
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png"/>
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png"/>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
+<meta name="theme-color" content="#3D1A3A"/>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-VSHFQ0SV9P"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-VSHFQ0SV9P');
+</script>
 <title>Saha's Fit Match | Find Your Perfect Size</title>
 <meta name="description" content="Get a personalised size recommendation before you rent with Saha's Fit Match."/>
 <!-- Compiled, purged Tailwind build (was the cdn.tailwindcss.com runtime
@@ -222,26 +240,60 @@
       <img alt="Saha's Icon" class="logo-icon-img" src="assets/logo.png" onerror="this.style.display='none'"/>
     </div>
     <span class="font-['Playfair_Display'] text-xl text-primary">Saha's</span>
-    <p class="font-bold text-[10px] text-primary/60 tracking-[0.2em] uppercase mt-1 text-center md:text-left">
-      © 2024 Saha's Shared Wardrobe. Sustainable Luxury.
-    </p>
   </div>
   <div class="flex flex-col items-center md:items-end gap-4">
     <nav class="flex flex-wrap justify-center gap-4 md:gap-8">
-      <a class="text-primary/70 hover:text-secondary transition-all font-bold text-xs uppercase tracking-wide" href="#">About Us</a>
-      <a class="text-primary/70 hover:text-secondary transition-all font-bold text-xs uppercase tracking-wide" href="#">FAQs</a>
       <a class="text-primary/70 hover:text-secondary transition-all font-bold text-xs uppercase tracking-wide" href="policy.html">Policy</a>
       <a class="text-primary/70 hover:text-secondary transition-all font-bold text-xs uppercase tracking-wide" href="contact.html">Contact Us</a>
     </nav>
     <div class="flex gap-4">
-      <a class="text-primary/70 hover:text-secondary transition-colors" href="#" aria-label="Instagram">
+      <a id="footerInstagramLink" class="text-primary/70 hover:text-secondary transition-colors" href="#" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>
       </a>
-      <a class="text-primary/70 hover:text-secondary transition-colors" href="#"><span class="material-symbols-outlined">share</span></a>
-      <a class="text-primary/70 hover:text-secondary transition-colors" href="#"><span class="material-symbols-outlined">mail</span></a>
+      <a class="text-primary/70 hover:text-secondary transition-colors" href="#" onclick="shareSite(this); return false;" aria-label="Share"><span class="material-symbols-outlined">share</span></a>
+      <!-- Facebook: inline SVG rather than a material-symbols ligature — that
+           icon font ships no brand glyphs, so "facebook" would render as the
+           literal word. Attributes mirror the Instagram <svg> above so size,
+           stroke and currentColor inheritance stay identical. -->
+      <a id="footerFacebookLink" class="text-primary/70 hover:text-secondary transition-colors" href="#" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
+      </a>
     </div>
   </div>
 </footer>
+
+<script>
+  // ==========================================================
+  //  SOCIAL MEDIA LINKS  —  replace these two placeholder URLs
+  // ==========================================================
+  var INSTAGRAM_URL = 'https://www.instagram.com/saha_wardrobe';
+  var FACEBOOK_URL  = 'https://www.facebook.com/profile.php?id=61592274154796';
+  // ==========================================================
+
+  document.getElementById('footerInstagramLink').href = INSTAGRAM_URL;
+  document.getElementById('footerFacebookLink').href = FACEBOOK_URL;
+
+  // Share the site link: native share sheet where the browser offers one
+  // (mobile, Safari), otherwise copy to clipboard and confirm by swapping the
+  // glyph to a checkmark for a moment — no new markup, no layout shift.
+  function shareSite(el) {
+    var url = window.location.origin + '/';
+    var icon = el.querySelector('.material-symbols-outlined');
+    function confirmCopied() {
+      icon.textContent = 'check';
+      el.setAttribute('aria-label', 'Link copied');
+      setTimeout(function () {
+        icon.textContent = 'share';
+        el.setAttribute('aria-label', 'Share');
+      }, 1600);
+    }
+    if (navigator.share) {
+      navigator.share({ title: "Saha's Shared Wardrobe", url: url }).catch(function () {});
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(url).then(confirmCopied, function () {});
+    }
+  }
+</script>
 
 <!-- Mobile Bottom Nav -->
 <nav class="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-soft-sand/95 backdrop-blur-md border-t border-golden-beige/30 flex justify-around items-center w-full px-2 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.1)]">
@@ -260,14 +312,6 @@
   <a id="nav-account-bottom" class="flex flex-col items-center gap-1 text-primary hover:text-secondary transition-colors" href="/account">
     <span class="material-symbols-outlined text-2xl">person</span>
     <span class="text-[9px] font-bold uppercase tracking-wider">Account</span>
-  </a>
-  <a class="flex flex-col items-center gap-1 text-primary hover:text-secondary transition-colors" href="policy.html">
-    <span class="material-symbols-outlined text-2xl">policy</span>
-    <span class="text-[9px] font-bold uppercase tracking-wider">Policy</span>
-  </a>
-  <a class="flex flex-col items-center gap-1 text-primary hover:text-secondary transition-colors" href="contact.html">
-    <span class="material-symbols-outlined text-2xl">mail</span>
-    <span class="text-[9px] font-bold uppercase tracking-wider">Contact</span>
   </a>
 </nav>
 

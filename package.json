@@ -12,7 +12,9 @@
     "build:vault": "node vault-react/build.mjs",
     "build:tailwind": "tailwindcss -i tailwind-input.css -o public/assets/tailwind-light.css -c tailwind.light.config.js --minify && tailwindcss -i tailwind-input.css -o public/assets/tailwind-dark.css -c tailwind.dark.config.js --minify",
     "make:admin": "node scripts/makeAdmin.js",
-    "seed:categories": "node scripts/seedCategories.js"
+    "seed:categories": "node scripts/seedCategories.js",
+    "migrate:rod-positions": "node scripts/backfillRodPositions.js",
+    "migrate:rod-assignments": "node scripts/migrateRodAssignments.js"
   },
   "dependencies": {
     "@tailwindcss/container-queries": "^0.1.1",

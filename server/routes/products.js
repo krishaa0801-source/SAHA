@@ -3,7 +3,8 @@ const Product = require('../models/Product');
 const Review = require('../models/Review');
 const { getMonthAvailability } = require('../services/booking');
 const { buildProductFilter, buildProductSort } = require('../services/productQuery');
-const { getDetailImage, withAutoFormat, withDerivative } = require('../utils/productImage');
+const { productIdsOnRod, rodsForProducts } = require('../services/rodOrder');
+const { getDetailImage, withAutoFormat } = require('../utils/productImage');
 
 const router = express.Router();
 
@@ -12,12 +13,24 @@ const router = express.Router();
 // for why quantity itself is never exposed to shoppers), and the first
 // gallery image doubles as the detail/thumbnail photo, matching the "first
 // image becomes thumbnail automatically" rule.
-function toPublicProduct(product) {
+function toPublicProduct(product, rods) {
   const gallery = [...product.galleryImages].sort((a, b) => a.order - b.order);
   return {
     id: product._id,
     name: product.name,
+    // The garment's PRIMARY rod — unchanged in meaning, still what the
+    // sidebar shows as its collection. `rods` below is the full set.
     category: product.category,
+    // Every rod this ONE garment hangs on, with its own position on each:
+    // [{ slug, position }], primary first. public/vault.html builds each
+    // rod section from this, so a single product record can appear on
+    // several rods without ever being duplicated. A garment with no
+    // assignments (created before multi-rod) reports its primary category
+    // alone, which is exactly how it has always been displayed.
+    rods: (rods && rods.length
+      ? rods.map((a) => ({ slug: a.rod, position: a.position }))
+      : [{ slug: product.category, position: product.rodPosition ?? null }]
+    ).filter((r) => r.slug),
     brand: product.brand,
     description: product.description,
     price: product.price,
@@ -31,16 +44,6 @@ function toPublicProduct(product) {
     // the small version on a small viewport instead of always paying for
     // the full 1800px image.
     detailThumbnail: gallery[0] ? withAutoFormat(gallery[0].thumbnailUrl) : null,
-    // …and a 1200px one in between. The sidebar's photo box tops out at
-    // ~396 CSS px wide, so the 400px thumbnail only ever wins on a 1x
-    // screen — on every 2x/3x phone or laptop the browser skipped it and
-    // pulled the full ~1800px master instead. 1200px covers the box up to
-    // 3x (396 × 3 = 1188) with no visible softening, at roughly 44% of the
-    // master's pixels. Same Cloudinary-URL technique the hanger images
-    // already use (f_auto,q_auto), just width-capped too — no re-upload
-    // and no new stored asset, it's a transformation on the URL we were
-    // already sending.
-    detailMedium: withDerivative(getDetailImage(product), 'w_1200'),
     galleryImages: gallery.map((g) => ({ url: withAutoFormat(g.url), thumbnailUrl: withAutoFormat(g.thumbnailUrl) })),
     status: product.status,
     rating: product.rating || { average: 0, count: 0 },
@@ -52,18 +55,22 @@ function toPublicProduct(product) {
 // catalog-data.js generator. Never returns a hidden product.
 router.get('/', async (req, res) => {
   try {
-    const filter = buildProductFilter(req.query, { includeHidden: false });
+    const rodIds = req.query.category ? await productIdsOnRod(String(req.query.category)) : null;
+    const filter = buildProductFilter(req.query, { includeHidden: false, rodProductIds: rodIds });
     const sort = buildProductSort(req.query.sort);
     // Defensive cap, not real pagination — the Style Vault groups every
     // result into rods client-side in one pass, so this is a safety net
     // against unbounded growth rather than a UX with "load more".
     const products = await Product.find(filter).sort(sort).limit(500).lean();
+    // ONE extra query for the whole catalogue's rod assignments — the page
+    // groups them into rods itself, so there is no per-product lookup.
+    const rodMap = await rodsForProducts(products.map((p) => p._id));
     // Short, public cache: the catalog only changes when an admin
     // adds/edits a product, same trade-off as GET /api/reviews (server/
     // routes/reviews.js). Caches per full URL, so each distinct filter/
     // sort query string gets its own cached response.
     res.set('Cache-Control', 'public, max-age=60');
-    res.json({ products: products.map((p) => toPublicProduct(p)) });
+    res.json({ products: products.map((p) => toPublicProduct(p, rodMap.get(String(p._id)))) });
   } catch (err) {
     res.status(500).json({ error: 'Could not load products. Please try again.' });
   }
@@ -75,7 +82,8 @@ router.get('/:id', async (req, res) => {
     if (!product) {
       return res.status(404).json({ error: 'Product not found.' });
     }
-    res.json({ product: toPublicProduct(product) });
+    const rodMap = await rodsForProducts([product._id]);
+    res.json({ product: toPublicProduct(product, rodMap.get(String(product._id))) });
   } catch (err) {
     res.status(500).json({ error: 'Could not load this product. Please try again.' });
   }

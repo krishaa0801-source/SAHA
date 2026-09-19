@@ -57,7 +57,17 @@ export default function ProductTable({ products, categories, onEdit, onView, onD
                 <div className="admin-table-name">{p.name}</div>
                 {p.brand && <div className="admin-table-brand">{p.brand}</div>}
               </td>
-              <td>{categoryName(p.category)}</td>
+              <td>
+                {/* Every rod this one garment hangs on, main rod first —
+                    not a duplicated product per rod. */}
+                <div className="admin-rod-chips">
+                  {(p.rods?.length ? p.rods : [p.category]).map((slug) => (
+                    <span key={slug} className={`admin-rod-chip ${slug === p.category ? 'primary' : ''}`}>
+                      {categoryName(slug)}
+                    </span>
+                  ))}
+                </div>
+              </td>
               <td>₹{p.price.toLocaleString('en-IN')}</td>
               <td>₹{p.securityDeposit.toLocaleString('en-IN')}</td>
               <td>

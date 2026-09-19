@@ -60,6 +60,15 @@ async function request(path: string, init?: RequestInit): Promise<CartState> {
   });
   const data = await parseJsonResponse(res);
   if (!res.ok) throw new Error(data?.error || 'Something went wrong with your cart. Please try again.');
+  // Every cart write in the React app funnels through here, so this is the
+  // one place that can tell the header its badge is stale. SiteHeader has
+  // always listened for 'sahas:cart-updated' — nothing ever dispatched it,
+  // which is why the count sat frozen after a qty change, a removal or a
+  // clear until the next full page load. Only fired for writes; a plain
+  // fetchCart() read would just make the header re-fetch itself in a loop.
+  if (init?.method && init.method !== 'GET') {
+    window.dispatchEvent(new Event('sahas:cart-updated'));
+  }
   return data as CartState;
 }
 

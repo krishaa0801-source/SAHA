@@ -67,6 +67,19 @@ const productSchema = new mongoose.Schema(
     galleryImages: { type: [galleryImageSchema], default: [] },
     status: { type: String, enum: ['available', 'rented', 'hidden'], default: 'available' },
     rating: { type: ratingSchema, default: () => ({ average: 0, count: 0 }) },
+    // The garment's left-to-right slot on its clothing rod, 1-based and
+    // sequential *within a category* — a "rod" on public/vault.html IS one
+    // Category (see its renderVault()), so two products in different
+    // categories legitimately share a number. Owned end to end by
+    // server/services/rodOrder.js, which is the only place that ever
+    // writes it; nothing else should set it directly.
+    //
+    // `null` (products that predate this field) is a valid state on
+    // purpose: the { rodPosition: 1, createdAt: -1 } sort below puts
+    // un-numbered products first in newest-first order — exactly the order
+    // the vault showed before rod positions existed — so an un-backfilled
+    // rod looks unchanged until something numbers it.
+    rodPosition: { type: Number, default: null, min: 1 },
   },
   { timestamps: true }
 );
@@ -76,6 +89,10 @@ const productSchema = new mongoose.Schema(
 // server/routes/products.js).
 productSchema.index({ category: 1 });
 productSchema.index({ status: 1, createdAt: -1 });
+// Covers both halves of rod ordering: server/services/rodOrder.js reading
+// one whole rod in order, and the public list's `sort=rod`
+// (server/services/productQuery.js).
+productSchema.index({ category: 1, rodPosition: 1 });
 
 module.exports = mongoose.model('Product', productSchema);
 module.exports.SIZE_ENUM = SIZE_ENUM;

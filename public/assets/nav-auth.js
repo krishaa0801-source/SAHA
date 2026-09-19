@@ -71,11 +71,22 @@
     loggedIn = Boolean(auth && auth.loggedIn);
   } catch (e) {}
 
-  setBadge(guestCount());
-  if (!loggedIn) return;
+  function refresh() {
+    setBadge(guestCount());
+    if (!loggedIn) return;
+    fetch('/api/cart', { credentials: 'include', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => { if (data && Array.isArray(data.items)) setBadge(data.items.length); })
+      .catch(() => {});
+  }
 
-  fetch('/api/cart', { credentials: 'include', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-    .then((res) => (res.ok ? res.json() : null))
-    .then((data) => { if (data && Array.isArray(data.items)) setBadge(data.items.length); })
-    .catch(() => {});
+  refresh();
+
+  // These pages can't change the cart themselves, but another tab can
+  // (adding on the vault, emptying it on the cart page). 'storage' fires
+  // cross-tab; re-checking on tab focus covers the signed-in DB cart,
+  // which localStorage never sees.
+  window.addEventListener('storage', function (e) { if (e.key === 'sahas_cart') refresh(); });
+  window.addEventListener('pageshow', refresh);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
 })();

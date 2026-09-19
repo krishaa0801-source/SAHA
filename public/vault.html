@@ -3,6 +3,24 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- Favicons — generated from assets/logo.png (emblem on deep-aubergine).
+     Google Search looks for a square icon whose size is a multiple of 48px. -->
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png">
+<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#3D1A3A">
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-VSHFQ0SV9P"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-VSHFQ0SV9P');
+</script>
 <title>Saha's Wardrobe — The Style Vault</title>
 <meta name="description" content="Browse and rent designer dresses, suits, jackets, and more from Saha's Style Vault — filter by size, category, and availability.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -65,6 +83,34 @@ img,svg{display:block}
   font-size:.6rem;font-weight:800;line-height:16px;text-align:center;
 }
 .nav-badge.show{display:inline-block}
+
+/* ============ ADD-TO-CART TOAST ============
+   Sits just under the fixed header on the cart side, so it reads as coming
+   out of the cart button without ever covering it or the page content.
+   Built entirely from the tokens above (--glass-strong surface, --gold
+   border, --cream text, --shadow, --ease-spring) so it matches the sidebar
+   and the filter chips rather than looking bolted on. */
+.cart-toast{
+  position:fixed;top:84px;right:20px;z-index:320;
+  display:flex;align-items:center;gap:10px;
+  padding:12px 18px;border-radius:999px;
+  background:var(--glass-strong);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border:1px solid rgba(201,163,107,.45);box-shadow:var(--shadow);
+  color:var(--cream);font-size:.8rem;font-weight:600;letter-spacing:.06em;
+  white-space:nowrap;pointer-events:none;
+  opacity:0;transform:translateY(-10px) scale(.96);
+  transition:opacity .28s var(--ease-soft),transform .28s var(--ease-spring);
+}
+.cart-toast.show{opacity:1;transform:none}
+.cart-toast .material-symbols-outlined{font-size:1.1rem;color:var(--gold-bright)}
+@media (max-width:640px){
+  /* Full-width-ish on small screens, still clear of the header. */
+  .cart-toast{top:76px;right:12px;left:12px;justify-content:center;white-space:normal}
+}
+@media (prefers-reduced-motion:reduce){
+  .cart-toast{transition:opacity .2s linear;transform:none}
+  .cart-toast.show{transform:none}
+}
 
 /* ============ IN-PAGE SEARCH ============ */
 .hero-search{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;padding:0 16px;margin-top:0}
@@ -662,6 +708,14 @@ h3.section-title{
   </div>
 </main>
 
+<!-- Add-to-cart confirmation. role="status" + aria-live="polite" so screen
+     readers announce it without stealing focus; hidden from the a11y tree
+     and from pointer events the rest of the time. -->
+<div class="cart-toast" id="cartToast" role="status" aria-live="polite">
+  <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+  <span id="cartToastText">Item added to cart</span>
+</div>
+
 <!-- ============ SIDEBAR ============ -->
 <div class="overlay" id="overlay"></div>
 <aside class="sidebar" id="sidebar" role="dialog" aria-modal="true" aria-label="Outfit details">
@@ -685,14 +739,6 @@ h3.section-title{
   <a id="nav-account-bottom" class="flex flex-col items-center gap-1 text-primary hover:text-secondary transition-colors" href="/account">
     <span class="material-symbols-outlined text-2xl">person</span>
     <span class="text-[9px] font-bold uppercase tracking-wider">Account</span>
-  </a>
-  <a class="flex flex-col items-center gap-1 text-primary hover:text-secondary transition-colors" href="policy.html">
-    <span class="material-symbols-outlined text-2xl">policy</span>
-    <span class="text-[9px] font-bold uppercase tracking-wider">Policy</span>
-  </a>
-  <a class="flex flex-col items-center gap-1 text-primary hover:text-secondary transition-colors" href="contact.html">
-    <span class="material-symbols-outlined text-2xl">mail</span>
-    <span class="text-[9px] font-bold uppercase tracking-wider">Contact</span>
   </a>
 </nav>
 
@@ -736,7 +782,11 @@ function toggleMenu() {
    GET /api/categories (server/routes/products.js, server/routes/categories.js)
    — there is no local/hardcoded catalog anymore. Rods are grouped by
    admin-managed Category (server/models/Category.js): one rod per
-   category that currently has at least one visible product. Every
+   category that currently has at least one visible product. A garment can
+   hang on SEVERAL rods at once (server/models/RodAssignment.js) — still one
+   product record, listed once by the API, with a `rods` array giving its
+   own position on each rod. itemsOnRod() below is what turns that into the
+   per-rod ordering the admin arranged in Admin Panel > Rod Order. Every
    product always has a real hanger image (required at creation time —
    see server/routes/admin/products.js), so every item renders through
    the <HangingGarment/> React island (window.VaultReact, from
@@ -786,9 +836,13 @@ function toVaultItem(p, categoryNameBySlug) {
     image: p.image,
     detailImage: p.detailImage,
     detailThumbnail: p.detailThumbnail,
-    detailMedium: p.detailMedium,
     description: p.description,
     category: p.category,
+    // Every rod this ONE garment hangs on: [{slug, position}]. renderVault()
+    // below builds each rod section from this, so the same product record
+    // can hang on several rods — it is never duplicated, and its position
+    // on each rod is independent of the others.
+    rods: Array.isArray(p.rods) && p.rods.length ? p.rods : [{ slug: p.category, position: null }],
     collectionName: categoryNameBySlug.get(p.category) || p.category,
     price: p.price,
     securityDeposit: p.securityDeposit || 0,
@@ -802,7 +856,12 @@ function toVaultItem(p, categoryNameBySlug) {
 async function loadCatalog() {
   const [categoriesRes, productsRes] = await Promise.all([
     fetch('/api/categories'),
-    fetch('/api/products?sort=newest'),
+    // sort=rod is the admin-arranged rod order (Admin Panel > Rod Order,
+    // backed by Product.rodPosition — see server/services/rodOrder.js).
+    // It degrades to exactly the old newest-first order for any rod an
+    // admin has never touched, so this is the same ordering mechanism the
+    // page always had, now with a way to override it by hand.
+    fetch('/api/products?sort=rod'),
   ]);
   const categoriesData = categoriesRes.ok ? await categoriesRes.json() : { categories: [] };
   const productsData = productsRes.ok ? await productsRes.json() : { products: [] };
@@ -811,9 +870,25 @@ async function loadCatalog() {
   ITEMS = (productsData.products || []).map((p) => toVaultItem(p, categoryNameBySlug));
 }
 
+// The garments hanging on one rod, in that rod's own order. A garment is
+// on the rod if it has an assignment for it (its primary category is always
+// one of those), and it is ordered by ITS position on THIS rod — so the
+// same item can sit 4th here and 8th on another rod with no interaction
+// between the two.
+function itemsOnRod(slug) {
+  return ITEMS
+    .map((item) => {
+      const rod = (item.rods || []).find((r) => r.slug === slug);
+      return rod ? { item, position: typeof rod.position === 'number' ? rod.position : Infinity } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.position - b.position)
+    .map((entry) => entry.item);
+}
+
 function renderVault() {
   CATEGORIES.forEach((cat) => {
-    const colItems = ITEMS.filter((x) => x.category === cat.slug);
+    const colItems = itemsOnRod(cat.slug);
     if (!colItems.length) return;
     const sec = document.createElement('section');
     sec.className = 'rod-section';
@@ -1041,24 +1116,63 @@ function isLoggedIn(){
   try{ const a=JSON.parse(localStorage.getItem('sahas_auth')||'null'); return Boolean(a&&a.loggedIn); }catch(e){ return false; }
 }
 function syncCartAdd(entry){
-  if(!isLoggedIn())return;
+  // Resolves true when the item is really in the cart, false when it isn't
+  // — the "Item added" toast keys off this so a failed add stays silent.
+  // Guests have no server cart, so a successful localStorage write (done by
+  // the caller before this runs) IS the success condition for them.
+  if(!isLoggedIn())return Promise.resolve(true);
   // Only itemId/size/from/to travel to the server — price, name, image
   // etc. are display data for this page's own UI and are never trusted
   // by the backend; it re-fetches and re-validates the product itself.
   const payload={itemId:entry.itemId,size:entry.size,from:entry.from,to:entry.to};
-  fetch('/api/cart/items',{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},credentials:'include',body:JSON.stringify(payload)}).catch(()=>{});
+  return fetch('/api/cart/items',{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},credentials:'include',body:JSON.stringify(payload)})
+    .then(r=>r.ok).catch(()=>false);
 }
 function syncCartRemove(itemId){
-  if(!isLoggedIn())return;
-  fetch('/api/cart/items/item/'+encodeURIComponent(itemId),{method:'DELETE',headers:{'X-Requested-With':'XMLHttpRequest'},credentials:'include'}).catch(()=>{});
+  if(!isLoggedIn())return Promise.resolve(true);
+  return fetch('/api/cart/items/item/'+encodeURIComponent(itemId),{method:'DELETE',headers:{'X-Requested-With':'XMLHttpRequest'},credentials:'include'})
+    .then(r=>r.ok).catch(()=>false);
 }
-function updateCartBadge(){
+/* Badge count = number of cart LINES, the same unit /api/cart's items[]
+   and the cart page already use (a qty of 3 on one line still reads as 1),
+   so all three surfaces agree. */
+function setCartBadge(n){
   const c=document.getElementById('cartCount');
   if(!c)return;
-  const n=CartStore.getAll().length;
   c.textContent=n;c.classList.toggle('show',n>0);
 }
+function updateCartBadge(){
+  setCartBadge(CartStore.getAll().length);
+}
+// When signed in the real cart lives in the DB and can have been changed
+// on the cart page (qty edits, removals, "clear cart") without this page's
+// localStorage mirror hearing about it — so reconcile against the server
+// on load. Guests have no server cart and are already correct from
+// localStorage alone.
+function refreshCartBadgeFromServer(){
+  if(!isLoggedIn())return;
+  fetch('/api/cart',{credentials:'include',headers:{'X-Requested-With':'XMLHttpRequest'}})
+    .then(r=>r.ok?r.json():null)
+    .then(d=>{ if(d&&Array.isArray(d.items))setCartBadge(d.items.length); })
+    .catch(()=>{});
+}
 updateCartBadge();
+refreshCartBadgeFromServer();
+// Another tab changed the cart (added on a second vault tab, emptied it on
+// the cart page): 'storage' fires cross-tab, 'sahas:cart-updated' in-tab.
+window.addEventListener('storage',e=>{ if(e.key===CartStore.KEY)updateCartBadge(); });
+window.addEventListener('sahas:cart-updated',()=>{ updateCartBadge();refreshCartBadgeFromServer(); });
+
+/* ---------- "Item added to cart" toast ---------- */
+let cartToastTimer=null;
+function showCartToast(message){
+  const t=document.getElementById('cartToast');
+  if(!t)return;
+  document.getElementById('cartToastText').textContent=message||'Item added to cart';
+  t.classList.add('show');
+  clearTimeout(cartToastTimer);
+  cartToastTimer=setTimeout(()=>t.classList.remove('show'),2600);
+}
 let openPiece=null,lastFocus=null;
 
 vault.addEventListener('click',e=>{
@@ -1199,7 +1313,10 @@ function openSidebar(it,pieceEl){
         from:cal.start?tsToStr(cal.start):null,to:cal.end?tsToStr(cal.end):null
       };
       CartStore.addOrUpdate(entry);
-      syncCartAdd(entry);
+      // Toast only once the add has actually stuck — for a signed-in
+      // shopper that means the server accepted it, not just the optimistic
+      // local write. A rejected add shows nothing.
+      syncCartAdd(entry).then(ok=>{ if(ok)showCartToast('Item added to cart'); });
     }else{
       CartStore.removeByItemId(it.id);
       syncCartRemove(it.id);

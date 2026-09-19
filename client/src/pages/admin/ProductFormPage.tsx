@@ -17,6 +17,7 @@ import { useToast } from '../../components/admin/ToastProvider';
 const EMPTY_FIELDS: ProductFormFields = {
   name: '',
   category: '',
+  rods: [],
   brand: '',
   description: '',
   price: 0,
@@ -63,6 +64,9 @@ export default function ProductFormPage() {
         setFields({
           name: product.name,
           category: product.category,
+          // Falls back to the primary rod for garments that predate
+          // multi-rod, so the form opens showing exactly where it hangs.
+          rods: product.rods?.length ? product.rods : [product.category],
           brand: product.brand,
           description: product.description,
           price: product.price,
@@ -90,6 +94,7 @@ export default function ProductFormPage() {
     const next: Record<string, string> = {};
     if (!fields.name.trim()) next.name = 'Product name is required.';
     if (!fields.category) next.category = 'Choose a category.';
+    if (!fields.rods.length) next.rods = 'Assign this garment to at least one rod.';
     if (!(fields.price > 0)) next.price = 'Base Rental Price must be greater than 0.';
     if (!(fields.securityDeposit > 0)) next.securityDeposit = 'Security Deposit must be greater than 0.';
     if (!fields.sizes.some((s) => s.quantity > 0)) next.sizes = 'Add at least one size with a stock quantity greater than 0.';
@@ -157,7 +162,17 @@ export default function ProductFormPage() {
               <select
                 className={`field-input ${errors.category ? 'field-invalid' : ''}`}
                 value={fields.category}
-                onChange={(e) => setFields({ ...fields, category: e.target.value })}
+                onChange={(e) => {
+                  // The primary rod is always part of the rod set: swap it
+                  // in place of the old primary rather than leaving a
+                  // stale tick behind. The server enforces this too.
+                  const next = e.target.value;
+                  setFields((f) => ({
+                    ...f,
+                    category: next,
+                    rods: [...new Set([next, ...f.rods.filter((r) => r !== f.category)])].filter(Boolean),
+                  }));
+                }}
               >
                 <option value="">Select a category</option>
                 {categories.map((c) => (
@@ -169,6 +184,9 @@ export default function ProductFormPage() {
               {errors.category && <p className="field-error">{errors.category}</p>}
               {!categories.length && (
                 <p className="admin-hint">No categories yet — create one on the Categories page first.</p>
+              )}
+              {Boolean(categories.length) && (
+                <p className="admin-hint">Its main rod. Assign it to more rods below.</p>
               )}
             </div>
             <div>
@@ -231,6 +249,52 @@ export default function ProductFormPage() {
               onChange={(e) => setFields({ ...fields, description: e.target.value })}
             />
           </div>
+        </section>
+
+        <section className="card">
+          <h2 className="admin-section-title">Assign to Rods</h2>
+          <p className="admin-hint admin-rods-hint">
+            Tick every rod this garment should hang on. It stays one product — editing it here changes it everywhere,
+            and it keeps a separate position on each rod, so reordering one rod never moves it on another.
+          </p>
+          {categories.length === 0 ? (
+            <p className="admin-empty-inline">No rods yet — create a category first.</p>
+          ) : (
+            <div className={`admin-rods-grid ${errors.rods ? 'field-invalid' : ''}`}>
+              {categories.map((c) => {
+                const isPrimary = c.slug === fields.category;
+                const checked = fields.rods.includes(c.slug);
+                return (
+                  <label key={c._id} className={`admin-rod-check ${checked ? 'on' : ''} ${isPrimary ? 'primary' : ''}`}>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      // The primary rod can't be unticked here — changing it
+                      // is what the Category select above is for. This keeps
+                      // the "primary is always one of the rods" invariant
+                      // visible rather than something the server silently
+                      // corrects after the fact.
+                      disabled={isPrimary}
+                      onChange={(e) =>
+                        setFields((f) => ({
+                          ...f,
+                          rods: e.target.checked ? [...f.rods, c.slug] : f.rods.filter((r) => r !== c.slug),
+                        }))
+                      }
+                    />
+                    <span className="admin-rod-check-name">{c.name}</span>
+                    {isPrimary && <span className="admin-rod-check-tag">Main</span>}
+                  </label>
+                );
+              })}
+            </div>
+          )}
+          {errors.rods && <p className="field-error">{errors.rods}</p>}
+          {fields.rods.length > 1 && (
+            <p className="admin-hint">
+              Hanging on {fields.rods.length} rods — one garment, {fields.rods.length} places on the site.
+            </p>
+          )}
         </section>
 
         <section className="card">

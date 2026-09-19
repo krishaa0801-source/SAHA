@@ -64,12 +64,19 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", "'unsafe-inline'", 'https://*.razorpay.com'],
+        // googletagmanager.com serves gtag.js itself; the measurement hits
+        // then go out to *.google-analytics.com (region-sharded, e.g.
+        // region1.google-analytics.com) via fetch/beacon, with an <img>
+        // pixel as the fallback when beacons are unavailable — so Analytics
+        // needs an entry in script-src, connect-src AND img-src. Without
+        // all three the tag loads but silently reports nothing, visible
+        // only as CSP violations in the console.
+        scriptSrc: ["'self'", "'unsafe-inline'", 'https://*.razorpay.com', 'https://www.googletagmanager.com'],
         scriptSrcAttr: ["'unsafe-inline'"],
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
-        imgSrc: ["'self'", 'data:', 'blob:', 'https://img.icons8.com', 'https://lh3.googleusercontent.com', 'https://*.razorpay.com'],
-        connectSrc: ["'self'", 'https://*.razorpay.com'],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https://img.icons8.com', 'https://lh3.googleusercontent.com', 'https://*.razorpay.com', 'https://*.google-analytics.com', 'https://www.googletagmanager.com'],
+        connectSrc: ["'self'", 'https://*.razorpay.com', 'https://*.google-analytics.com', 'https://*.analytics.google.com', 'https://www.googletagmanager.com'],
         frameSrc: ["'self'", 'https://*.razorpay.com'],
         mediaSrc: ["'self'"],
         objectSrc: ["'none'"],

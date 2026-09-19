@@ -2,6 +2,7 @@ const express = require('express');
 const { body } = require('express-validator');
 const Category = require('../../models/Category');
 const Product = require('../../models/Product');
+const RodAssignment = require('../../models/RodAssignment');
 const handleValidationErrors = require('../../middleware/validate');
 
 const router = express.Router();
@@ -77,8 +78,15 @@ router.delete('/:id', async (req, res) => {
     if (!category) {
       return res.status(404).json({ error: 'Category not found.' });
     }
-    const inUse = await Product.exists({ category: category.slug });
-    if (inUse) {
+    // Two ways a category can still be in use: as a product's primary
+    // category (as before), or as a rod some garment is assigned to. The
+    // second check is what stops deleting a rod from orphaning assignment
+    // rows for garments whose primary category is somewhere else.
+    const [isPrimary, hasAssignments] = await Promise.all([
+      Product.exists({ category: category.slug }),
+      RodAssignment.exists({ rod: category.slug }),
+    ]);
+    if (isPrimary || hasAssignments) {
       return res.status(400).json({ error: 'This category has products in it — move or delete those products first.' });
     }
     await category.deleteOne();

@@ -1433,6 +1433,242 @@
   border-radius: 8px;
 }
 
+/* ===== Assign to Rods (multi-rod checkboxes) =====
+   Same tokens as the size grid above (.admin-size-row) so the product form
+   reads as one design — this is a second checkbox grid, not a new idea. */
+.admin-rods-hint {
+  margin-top: -0.35rem;
+}
+.admin-rods-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+}
+.admin-rod-check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0.75rem;
+  background: rgba(61, 26, 56, 0.5);
+  border: 1px solid rgba(201, 163, 107, 0.16);
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: #efe0cd;
+  transition: background 0.2s, border-color 0.2s;
+}
+.admin-rod-check:hover {
+  border-color: rgba(201, 163, 107, 0.35);
+}
+.admin-rod-check.on {
+  background: rgba(201, 163, 107, 0.12);
+  border-color: rgba(201, 163, 107, 0.45);
+}
+.admin-rod-check.primary {
+  cursor: default;
+}
+.admin-rod-check input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: #c9a36b;
+  flex: none;
+}
+.admin-rod-check-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-rod-check-tag {
+  flex: none;
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(201, 163, 107, 0.18);
+  border: 1px solid rgba(201, 163, 107, 0.35);
+  color: #fdd397;
+}
+/* The "also hangs on N other rods" marker in the Rod Order list and the
+   rod chips in the products table. */
+.admin-rod-elsewhere {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: rgba(239, 224, 205, 0.5);
+  white-space: nowrap;
+}
+.admin-rod-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.admin-rod-chip {
+  font-size: 0.68rem;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(201, 163, 107, 0.1);
+  border: 1px solid rgba(201, 163, 107, 0.22);
+  color: rgba(239, 224, 205, 0.85);
+  white-space: nowrap;
+}
+.admin-rod-chip.primary {
+  background: rgba(201, 163, 107, 0.2);
+  border-color: rgba(201, 163, 107, 0.4);
+  color: #fdd397;
+}
+
+/* ===== Rod Order (drag-to-reorder) =====
+   Same palette, card, badge and row-action pieces as the rest of /admin —
+   the only new idea here is the gold rail above the list, which echoes the
+   .rod-bar the garments actually hang from in the Style Vault
+   (public/vault.html) so the screen reads as "this rod, left to right".
+   Rows are a FIXED height on purpose: RodOrderPage's drag maths converts
+   pointer travel into whole slots by dividing by the row pitch, which only
+   holds while every row is the same height. */
+.admin-rod-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.admin-rod-dirty {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  color: rgba(239, 224, 205, 0.45);
+}
+.admin-rod-dirty.on {
+  color: #d99a4e;
+}
+.admin-rod-hint {
+  margin-bottom: 1rem;
+}
+.admin-rod-card {
+  position: relative;
+  padding-top: 2.25rem;
+}
+.admin-rod-bar {
+  position: absolute;
+  left: 1.5rem;
+  right: 1.5rem;
+  top: 1.2rem;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #e6c288, #a9803f);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+.admin-rod-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.admin-rod-row {
+  display: grid;
+  /* handle | position | thumb | name | "+N rods" | status | actions */
+  grid-template-columns: auto auto 44px minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 0.75rem;
+  height: 60px;
+  padding: 0 0.85rem;
+  background: rgba(61, 26, 56, 0.5);
+  border: 1px solid rgba(201, 163, 107, 0.14);
+  border-radius: 10px;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  /* A finger dragged over a row still scrolls the list; only the handle
+     opts out (below), which is what makes the drag touch-friendly without
+     trapping the page. */
+  touch-action: pan-y;
+  transition: border-color 0.2s, background 0.2s;
+}
+.admin-rod-row:hover {
+  border-color: rgba(201, 163, 107, 0.35);
+}
+.admin-rod-row.dragging {
+  cursor: grabbing;
+  z-index: 3;
+  background: #6a2e63;
+  border-color: rgba(201, 163, 107, 0.6);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  transition: none;
+}
+/* The lifted row owns the pointer for the whole gesture (it has pointer
+   capture) — this just stops the rows underneath flickering their hover
+   state as it passes over them. */
+.admin-rod-list.dragging .admin-rod-row:not(.dragging) {
+  pointer-events: none;
+}
+.admin-rod-handle {
+  color: rgba(201, 163, 107, 0.5);
+  font-size: 1.3rem;
+  cursor: grab;
+  touch-action: none;
+}
+.admin-rod-row.dragging .admin-rod-handle {
+  color: #fdd397;
+}
+.admin-rod-pos {
+  min-width: 28px;
+  height: 26px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: rgba(201, 163, 107, 0.14);
+  border: 1px solid rgba(201, 163, 107, 0.3);
+  font-family: 'Playfair Display', serif;
+  font-size: 0.85rem;
+  color: #fdd397;
+}
+.admin-rod-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: contain;
+  background: rgba(201, 163, 107, 0.08);
+  pointer-events: none;
+}
+.admin-rod-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.admin-rod-meta .admin-list-title,
+.admin-rod-meta .admin-list-sub {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.admin-rod-count {
+  margin: 0.9rem 0 0;
+}
+@media (max-width: 620px) {
+  .admin-rod-row {
+    grid-template-columns: auto auto 44px minmax(0, 1fr) auto;
+  }
+  .admin-rod-row .admin-rod-elsewhere {
+    display: none;
+    gap: 0.55rem;
+    padding: 0 0.6rem;
+  }
+  .admin-rod-row .status-badge {
+    display: none;
+  }
+}
+
 .admin-toast-stack {
   position: fixed;
   bottom: 1.25rem;

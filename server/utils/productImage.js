@@ -17,27 +17,46 @@ function getDetailImage(product) {
 // stale pre-migration /uploads/... URL still sitting on an old product —
 // see services/imageProcessor.js's removePublicFile for the same check).
 //
-// `extra` appends further transformations to the same component (e.g.
-// 'w_1200' for a width-capped variant). Callers that pass it are asking
-// for a derivative that only makes sense on Cloudinary, so they need to
-// know when the URL wasn't one — hence withDerivative below.
-function withAutoFormat(url, extra) {
+// Deliberately takes no width parameter. Gallery images are resized with
+// sharp's `fit: 'inside'`, which caps the LONGEST side — so a portrait
+// photo is stored ~1023x1537, not 1800 wide. A `w_` above that real width
+// makes Cloudinary UPSCALE (its default crop mode is c_scale), returning a
+// bigger, softer file than the original. Any width-capped variant added
+// here must pair `w_` with `c_limit` AND publish the resulting real pixel
+// width, or a srcset built on it will lie to the browser.
+function withAutoFormat(url) {
   if (!url || !url.includes('res.cloudinary.com')) return url;
   const marker = '/upload/';
   const i = url.indexOf(marker);
   if (i === -1) return url;
-  const transform = extra ? `f_auto,q_auto,${extra}` : 'f_auto,q_auto';
-  return `${url.slice(0, i + marker.length)}${transform}/${url.slice(i + marker.length)}`;
+  return `${url.slice(0, i + marker.length)}f_auto,q_auto/${url.slice(i + marker.length)}`;
 }
 
-// Same as withAutoFormat(url, extra) but returns null instead of the
-// untouched URL when no derivative could be produced — so a srcset never
-// lists the identical full-size URL twice under two different widths,
-// which would let the browser "pick the small one" and still download the
-// full image.
-function withDerivative(url, extra) {
-  const out = withAutoFormat(url, extra);
-  return out === url ? null : out;
+// The inverse of withAutoFormat: strips the f_auto,q_auto delivery
+// transformation back off a URL, giving the STORED form of it.
+//
+// This exists because withAutoFormat is not round-trip safe. Every admin
+// response rewrites gallery URLs for delivery, so when the product form
+// hands one of those URLs back on save, it no longer string-matches the
+// URL in the database — and an existing gallery image that can't be
+// matched is dropped, which is what made saving an unchanged product fail
+// with "At least one product gallery image is required."
+//
+// Matching an f_auto,q_auto-prefixed component rather than that exact
+// literal keeps older/derivative forms (f_auto,q_auto,w_1200) matching
+// too, so a form loaded before a deploy still saves correctly.
+const AUTO_FORMAT_COMPONENT = /\/upload\/([^/]*\b(?:f_auto|q_auto)\b[^/]*)\//;
+
+function stripAutoFormat(url) {
+  if (!url || !url.includes('res.cloudinary.com')) return url;
+  return url.replace(AUTO_FORMAT_COMPONENT, '/upload/');
 }
 
-module.exports = { getDetailImage, withAutoFormat, withDerivative };
+// The identity of a gallery image, independent of how it happens to be
+// delivered. Use this — never the raw string — whenever a URL that came
+// back from a client has to be matched against a stored one.
+function galleryImageKey(url) {
+  return stripAutoFormat(String(url || ''));
+}
+
+module.exports = { getDetailImage, withAutoFormat, stripAutoFormat, galleryImageKey };

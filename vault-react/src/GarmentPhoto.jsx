@@ -7,14 +7,19 @@ import { useState } from 'react';
 
    detailImage (public/images/detail/<id>.png) is an OPTIONAL sidebar-only
    photo, distinct from the rack's image — falls back to the rack photo
-   if it 404s (or was never set). detailThumbnail/detailMedium are that
-   same photo's pre-generated 400px twin and its 1200px Cloudinary
-   derivative (server/routes/products.js) — the srcset below lets the
-   sidebar request one of those instead of always paying for the full
-   ~1800px image. They're only ever present alongside detailImage, never
+   if it 404s (or was never set). detailThumbnail is that same photo's
+   pre-generated small twin, so a 1x viewport can take it instead of the
+   full image. It's only ever present alongside detailImage, never
    alongside the hanger-photo fallback (the hanger photo has no smaller
-   variant), so it's safe to key them off the same `useFallback`/
-   `detailImage` condition as the main src.
+   variant), so it's safe to key off the same `useFallback`/`detailImage`
+   condition as the main src.
+
+   The w descriptors below are NOMINAL, not measured: both files are
+   resized with sharp's `fit: 'inside'`, which caps the longest side, so a
+   portrait photo is really ~266w/~1023w rather than 400w/1800w. Fixing
+   that properly means storing each upload's real pixel width — until then
+   the ladder is only approximate, and adding more rungs on top of these
+   guessed widths makes selection worse, not better.
 
    `sizes` describes the real photo box: the sidebar is min(480px,100vw)
    wide, minus .sidebar-inner's 28px side padding and .detail-stage's own
@@ -30,15 +35,10 @@ export default function GarmentPhoto({ garment, className = '' }) {
   const [useFallback, setUseFallback] = useState(false);
   const usingDetailPhoto = !useFallback && garment.detailImage;
   const src = usingDetailPhoto ? garment.detailImage : garment.image;
-  const candidates = usingDetailPhoto
-    ? [
-        garment.detailThumbnail && `${garment.detailThumbnail} 400w`,
-        garment.detailMedium && `${garment.detailMedium} 1200w`,
-        `${garment.detailImage} 1800w`,
-      ].filter(Boolean)
-    : [];
-  // One entry would just be the src again — no choice for the browser to make.
-  const srcSet = candidates.length > 1 ? candidates.join(', ') : undefined;
+  const srcSet =
+    usingDetailPhoto && garment.detailThumbnail
+      ? `${garment.detailThumbnail} 400w, ${garment.detailImage} 1800w`
+      : undefined;
   return (
     <img
       className={`garment-photo ${className}`}
