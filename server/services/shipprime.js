@@ -25,17 +25,29 @@
 //     default, not ShipPrime — do not fabricate one by mirroring the
 //     forward estimate without an explicit decision to do so.
 //
-// createForwardShipment() below is written to the exact documented
-// POST /v1/forward contract but is NOT invoked anywhere yet and must
-// not be called against the live API outside a real checkout flow —
-// it creates a real AWB + shipping label in the merchant's ShipPrime
-// account, a genuine side-effecting action, unlike getDeliveryEstimate
+// createForwardShipment() is written to the exact documented
+// POST /v1/forward contract and IS now wired into checkout fulfillment
+// (see server/routes/payments.js fulfillPayment) — it creates a real
+// AWB + shipping label in the merchant's ShipPrime account, a genuine
+// side-effecting production action, unlike getDeliveryEstimate
 // (read-only) above.
+//
+// weightGrams: a flat DEFAULT_ITEM_WEIGHT_GRAMS per garment is used
+// (explicitly authorized — no per-garment weight exists in the Product
+// model, so this is a deliberate approximation, not a real measurement).
+// pickupAddress: still requires SHIPPRIME_ORIGIN_NAME/PHONE/ADDRESS1/
+// CITY/STATE env vars in addition to the existing SHIPPRIME_ORIGIN_PIN —
+// see getOriginAddress() below. If those aren't set, shipment creation is
+// skipped (Order.shipment.status stays 'not_created' with a reason) — the
+// payment/order itself is never blocked by this.
 const ShipPrimeEddCache = require('../models/ShipPrimeEddCache');
 const logger = require('../utils/logger');
 
 const SHIPPRIME_BASE_URL = process.env.SHIPPRIME_BASE_URL || 'https://api.shipprime.live';
 const REQUEST_TIMEOUT_MS = 8000;
+// Explicitly authorized flat default (no real per-garment weight exists
+// anywhere in this project's Product model) — see the file header above.
+const DEFAULT_ITEM_WEIGHT_GRAMS = 500;
 // ShipPrime recomputes these once a day (their own docs) — a cache older
 // than that is stale, unlike PinLocationCache's effectively-permanent PIN
 // identity (see server/models/PinLocationCache.js).
@@ -244,4 +256,30 @@ async function createForwardShipment({
   return { ok: true, awb: data.awb, courier: data.courier, orderId: data.orderId, labelUrl: data.labelUrl };
 }
 
-module.exports = { isValidPinFormat, getDeliveryEstimate, createForwardShipment };
+// The warehouse pickupAddress ShipPrime's POST /v1/forward actually
+// requires — a PIN alone (SHIPPRIME_ORIGIN_PIN) is not enough; their
+// documented address object needs name/phone/address1/city/state too.
+// Returns null (never a partially-filled object) if any required piece
+// is missing, so a caller can cleanly skip shipment creation rather than
+// send a request ShipPrime would reject anyway.
+function getOriginAddress() {
+  const name = process.env.SHIPPRIME_ORIGIN_NAME;
+  const phone = process.env.SHIPPRIME_ORIGIN_PHONE;
+  const address1 = process.env.SHIPPRIME_ORIGIN_ADDRESS1;
+  const city = process.env.SHIPPRIME_ORIGIN_CITY;
+  const state = process.env.SHIPPRIME_ORIGIN_STATE;
+  const pincode = process.env.SHIPPRIME_ORIGIN_PIN;
+  if (!name || !phone || !address1 || !city || !state || !pincode) return null;
+  return {
+    name,
+    phone,
+    address1,
+    address2: process.env.SHIPPRIME_ORIGIN_ADDRESS2 || '',
+    city,
+    state,
+    pincode,
+    country: 'India',
+  };
+}
+
+module.exports = { isValidPinFormat, getDeliveryEstimate, createForwardShipment, getOriginAddress, DEFAULT_ITEM_WEIGHT_GRAMS };

@@ -1,11 +1,13 @@
 const mongoose = require('mongoose');
 
-// Snapshotted from User.address (+ name/phone) the moment an order is
-// created — same principle as basePrice/tierMultiplier below. A customer
-// changing their profile address later, or even deleting their account,
-// must never alter what an already-placed order says it shipped to. This
-// is what an eventual ShipPrime shipment (POST /v1/forward) would read
-// deliveryAddress from — never the user's current live profile.
+// Snapshotted from the address the customer confirmed AT CHECKOUT (see
+// Payment.checkoutAddress and routes/payments.js fulfillPayment) — NOT
+// read from the live User.address, since checkout lets the customer edit
+// the delivery address for just this order without touching their saved
+// profile. Same principle as basePrice/tierMultiplier below either way: a
+// later profile edit, or even account deletion, must never alter what an
+// already-placed order says it shipped to. This is what an eventual
+// ShipPrime shipment (POST /v1/forward) would read deliveryAddress from.
 const shippingAddressSchema = new mongoose.Schema(
   {
     name: { type: String, default: '' },
@@ -18,6 +20,27 @@ const shippingAddressSchema = new mongoose.Schema(
     city: { type: String, default: '' },
     state: { type: String, default: '' },
     pincode: { type: String, default: '' },
+  },
+  { _id: false }
+);
+
+// Tracks the real ShipPrime forward shipment for this order (see
+// server/services/shipprime.js createForwardShipment) — 'not_created' is
+// the only status this app can currently produce: real shipment creation
+// needs a package weight (ShipPrime's POST /v1/forward requires
+// `weightGrams`, > 0), and nothing in this project's Product/Order model
+// tracks a garment's weight, so calling that endpoint would mean
+// inventing a number. This subdocument exists so the data model is ready
+// the moment that's added — see docs/ for the exact blocker — without
+// ever having silently pretended a shipment was created when none was.
+const shipmentSchema = new mongoose.Schema(
+  {
+    status: { type: String, enum: ['not_created', 'created', 'failed'], default: 'not_created' },
+    blockedReason: { type: String, default: '' },
+    awb: { type: String, default: '' },
+    courier: { type: String, default: '' },
+    labelUrl: { type: String, default: '' },
+    shipprimeOrderId: { type: String, default: '' },
   },
   { _id: false }
 );
@@ -69,6 +92,7 @@ const orderSchema = new mongoose.Schema(
     razorpayOrderId: { type: String, default: '' },
     razorpayPaymentId: { type: String, default: '' },
     shippingAddress: { type: shippingAddressSchema, default: () => ({}) },
+    shipment: { type: shipmentSchema, default: () => ({ status: 'not_created', blockedReason: 'Product weight data not available — see server/services/shipprime.js createForwardShipment.' }) },
   },
   { timestamps: true }
 );

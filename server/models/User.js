@@ -30,15 +30,12 @@ const userSchema = new mongoose.Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     phone: { type: String, default: '', trim: true },
     address: { type: addressSchema, default: () => ({}) },
-    // Set only by server/services/addressVerification.js, after BOTH a
-    // Geoapify city/state/pincode consistency check and a ShipPrime
-    // serviceability check pass — never set directly from client input.
-    // Any subsequent edit to `address` must re-verify before this can be
-    // true again (see routes/auth.js PUT /me) — a verified flag that
-    // silently survived an unverified edit would be worse than no flag
-    // at all.
-    addressVerified: { type: Boolean, default: false },
-    addressVerifiedAt: { type: Date, default: null },
+    // No verified/confirmed flag stored here on purpose — address
+    // validation against Geoapify/ShipPrime now happens at CHECKOUT, not
+    // on the profile, and always re-runs fresh for the order actually
+    // being placed rather than trusting a cached flag from whenever the
+    // profile was last saved (see server/services/addressVerification.js
+    // and client/src/components/CheckoutAddressStep.tsx).
     passwordHash: { type: String, required: true },
     role: { type: String, enum: ['user', 'admin'], default: 'user' },
   },

@@ -7,47 +7,70 @@ const Order = require('../models/Order');
 const Booking = require('../models/Booking');
 const Payment = require('../models/Payment');
 const Coupon = require('../models/Coupon');
-const User = require('../models/User');
 const requireAuth = require('../middleware/requireAuth');
 const { resolveCart } = require('../services/cartResolver');
 const { findValidCoupon } = require('../services/couponService');
 const { reserveBooking, rollbackReservation, hasAvailableUnit } = require('../services/booking');
-const { REQUIRED_FIELDS: REQUIRED_ADDRESS_FIELDS } = require('../services/addressVerification');
-const { getDeliveryEstimate } = require('../services/shipprime');
-const { paymentLimiter } = require('../middleware/rateLimiters');
+const { verifyAddress } = require('../services/addressVerification');
+const { createForwardShipment, getOriginAddress, DEFAULT_ITEM_WEIGHT_GRAMS } = require('../services/shipprime');
+const { paymentLimiter, locationLimiter } = require('../middleware/rateLimiters');
 const logger = require('../utils/logger');
 
-// Checkout must never trust that a profile address saved (possibly weeks
-// ago) is still complete or still serviceable — see docs/delivery-
-// logistics-feasibility-audit.md and the address-verification service's
-// own file header. `addressVerified` only proves the address passed
-// Geoapify+ShipPrime AT SAVE TIME; ShipPrime's own serviceability data is
-// recomputed daily (see services/shipprime.js), so a PIN that was
-// serviceable when the address was saved could genuinely no longer be.
-// This re-checks serviceability fresh (cache-backed, so normally cheap)
-// every time, rather than trusting the stored flag alone.
-async function requireVerifiedAddress(userId) {
-  const user = await User.findById(userId).lean();
-  if (!user) return { ok: false, status: 401, error: 'Not authenticated' };
-
-  const addr = user.address || {};
-  const missing = REQUIRED_ADDRESS_FIELDS.some((key) => !String(addr[key] || '').trim());
-  if (missing || !user.phone || !user.addressVerified) {
-    return { ok: false, status: 400, error: 'Please complete your delivery address before continuing.', incompleteAddress: true };
+// The one place a checkout-submitted address is turned into a
+// {ok, checkoutAddress} result — shared by POST /confirm-address
+// (advisory, doesn't save anything) and POST /create-order (authoritative
+// — the actual gate before Razorpay). Both re-run the full Geoapify +
+// ShipPrime pipeline (services/addressVerification.js) fresh every time;
+// create-order NEVER trusts that confirm-address already ran, since a
+// customer could call it directly. This checks the address the customer
+// is using for THIS checkout, not whatever (if anything) is saved on
+// their profile — see client/src/components/ConfirmOrderModal.tsx.
+async function checkCheckoutAddress({ name, address, phone }) {
+  if (!String(name || '').trim()) {
+    return { ok: false, status: 400, error: 'Please enter the recipient’s full name.', fields: { name: 'Full name is required.' } };
   }
 
-  const estimate = await getDeliveryEstimate({ pickupPincode: process.env.SHIPPRIME_ORIGIN_PIN, deliveryPincode: addr.pincode });
-  if (estimate.available === null) {
-    return { ok: false, status: 503, error: 'Could not confirm delivery availability right now. Please try again shortly.' };
-  }
-  if (!estimate.available) {
-    return { ok: false, status: 409, error: 'Sorry, delivery is currently unavailable to this pincode.' };
+  const result = await verifyAddress(address, phone);
+  if (!result.ok) {
+    if (result.stage === 'fields') {
+      return { ok: false, status: 400, error: 'Please fix the highlighted fields.', fields: result.fields };
+    }
+    const status = result.reason === 'unavailable' ? 503 : result.reason === 'not-serviceable' ? 409 : 400;
+    return { ok: false, status, error: result.message };
   }
 
-  return { ok: true, user };
+  return {
+    ok: true,
+    checkoutAddress: {
+      name: String(name).trim(),
+      phone: result.phone,
+      houseNumber: address.houseNumber, buildingName: address.buildingName, street: address.street,
+      locality: address.locality, landmark: address.landmark || '', city: address.city, state: address.state, pincode: address.pincode,
+    },
+    city: result.city,
+    state: result.state,
+  };
 }
 
 const router = express.Router();
+
+// Advisory — the checkout page's "Confirm Address" button. Runs the same
+// Geoapify+ShipPrime pipeline create-order will re-run for real; this
+// exists purely so the customer gets a fast "Address confirmed ✓ /
+// delivery available" (or a clear rejection) before moving on to Order
+// Summary and Pay Now, without yet touching Razorpay or the cart.
+router.post('/confirm-address', locationLimiter, requireAuth, async (req, res) => {
+  try {
+    const { name, address, phone } = req.body || {};
+    const result = await checkCheckoutAddress({ name, address, phone });
+    if (!result.ok) {
+      return res.status(result.status).json({ confirmed: false, error: result.error, fields: result.fields });
+    }
+    res.json({ confirmed: true, city: result.city, state: result.state });
+  } catch (err) {
+    res.status(500).json({ confirmed: false, error: 'Could not confirm this address right now. Please try again.' });
+  }
+});
 
 // unitId (see models/InventoryUnit.js) is internal inventory bookkeeping —
 // the confirmation response should tell the customer what they booked and
@@ -76,9 +99,10 @@ router.get('/key', (req, res) => {
 // number.
 router.post('/create-order', paymentLimiter, requireAuth, async (req, res) => {
   try {
-    const addressCheck = await requireVerifiedAddress(req.session.userId);
+    const { name, address, phone } = req.body || {};
+    const addressCheck = await checkCheckoutAddress({ name, address, phone });
     if (!addressCheck.ok) {
-      return res.status(addressCheck.status).json({ error: addressCheck.error, incompleteAddress: Boolean(addressCheck.incompleteAddress) });
+      return res.status(addressCheck.status).json({ error: addressCheck.error, fields: addressCheck.fields, incompleteAddress: addressCheck.status === 400 });
     }
 
     const cart = await Cart.findOne({ user: req.session.userId });
@@ -122,6 +146,11 @@ router.post('/create-order', paymentLimiter, requireAuth, async (req, res) => {
       amount: order.amount,
       currency: order.currency,
       status: 'created',
+      // The confirmed checkout address for THIS attempt — read back by
+      // fulfillPayment() below, including from the webhook path, which
+      // has no request body of its own to read an address from (see
+      // models/Payment.js checkoutAddressSchema).
+      checkoutAddress: addressCheck.checkoutAddress,
     });
 
     res.json({ order_id: order.id, amount: order.amount, currency: order.currency, summary: totals });
@@ -157,7 +186,7 @@ router.post('/create-order', paymentLimiter, requireAuth, async (req, res) => {
 // successfully, every earlier line's Order/Booking/BookedDate is deleted,
 // so the observable outcome is identical to the old design — either every
 // line's Order exists, or none of them do.
-async function fulfillPayment({ userId, razorpayOrderId, razorpayPaymentId }) {
+async function fulfillPayment({ userId, razorpayOrderId, razorpayPaymentId, shippingAddress }) {
   const cart = await Cart.findOne({ user: userId });
   if (!cart || !cart.items.length) {
     // Payment is genuinely verified and claimed, but there's nothing left
@@ -171,27 +200,6 @@ async function fulfillPayment({ userId, razorpayOrderId, razorpayPaymentId }) {
   // stored coupon (see services/cartResolver.js) — so this is only ever a
   // code that was valid as of this exact moment.
   const appliedCouponCode = cart.coupon;
-
-  // Snapshotted ONCE, right before fulfillment, and baked into every line's
-  // Order — never re-read from the live profile again after this point.
-  // If the customer edits their address next week, this historical order
-  // must keep showing what it actually shipped to (see models/Order.js
-  // shippingAddressSchema, and docs/delivery-logistics-feasibility-audit.md
-  // on why ShipPrime's eventual shipment call must read from here, not the
-  // live profile).
-  const user = await User.findById(userId).select('fname lname phone address').lean();
-  const shippingAddress = {
-    name: `${user?.fname || ''} ${user?.lname || ''}`.trim(),
-    phone: user?.phone || '',
-    houseNumber: user?.address?.houseNumber || '',
-    buildingName: user?.address?.buildingName || '',
-    street: user?.address?.street || '',
-    locality: user?.address?.locality || '',
-    landmark: user?.address?.landmark || '',
-    city: user?.address?.city || '',
-    state: user?.address?.state || '',
-    pincode: user?.address?.pincode || '',
-  };
 
   const reservedOrders = [];
   try {
@@ -284,6 +292,79 @@ async function fulfillPayment({ userId, razorpayOrderId, razorpayPaymentId }) {
     await session.endSession();
   }
 
+  // ShipPrime shipment creation — ONE real shipment for the whole
+  // checkout (every line ships together in one package), not one per
+  // Order line. Deliberately the LAST step and never allowed to fail the
+  // checkout itself: payment is already captured and every Order/Booking
+  // is already committed by this point, so a shipment-creation problem
+  // here can only ever be logged and left for manual follow-up, never
+  // roll back an already-paid order. See services/shipprime.js for why
+  // this was blocked before (no product weight data) and how that's
+  // resolved (an explicitly authorized flat DEFAULT_ITEM_WEIGHT_GRAMS
+  // per garment) — the pickup address is a SEPARATE, still-real
+  // requirement: getOriginAddress() returns null (skipping shipment
+  // creation entirely, Order.shipment stays 'not_created') until
+  // SHIPPRIME_ORIGIN_NAME/PHONE/ADDRESS1/CITY/STATE are configured
+  // alongside the existing SHIPPRIME_ORIGIN_PIN.
+  const originAddress = getOriginAddress();
+  if (!originAddress) {
+    logger.info(`Skipping ShipPrime shipment creation for order ${razorpayOrderId}: warehouse pickup address not fully configured (SHIPPRIME_ORIGIN_* env vars).`);
+  } else {
+    const totalQty = lines.reduce((sum, l) => sum + l.qty, 0);
+    // Declared value uses the security deposit total, not the rental fee
+    // — a rental's replacement-cost exposure is closer to what the
+    // deposit already represents than to what was charged for the rental
+    // itself. Documented here as a deliberate approximation, not treated
+    // as an exact garment valuation.
+    const declaredValue = Math.max(1, lines.reduce((sum, l) => sum + l.lineSecurityDeposit, 0));
+    const shipmentResult = await createForwardShipment({
+      clientReferenceId: `SAHA-${razorpayOrderId}`,
+      paymentMethod: 'PREPAID',
+      weightGrams: DEFAULT_ITEM_WEIGHT_GRAMS * Math.max(totalQty, 1),
+      declaredValue,
+      items: lines.map((l) => ({ name: l.name, sku: l.productId, quantity: l.qty, price: l.unitPrice })),
+      pickupAddress: originAddress,
+      deliveryAddress: {
+        name: shippingAddress.name,
+        phone: shippingAddress.phone,
+        address1: `${shippingAddress.houseNumber}, ${shippingAddress.buildingName}`.slice(0, 250),
+        address2: `${shippingAddress.street}, ${shippingAddress.locality}`.slice(0, 250),
+        city: shippingAddress.city,
+        state: shippingAddress.state,
+        pincode: shippingAddress.pincode,
+        country: 'India',
+      },
+    });
+
+    const shipmentUpdate = shipmentResult.ok
+      ? {
+          'shipment.status': 'created',
+          'shipment.awb': shipmentResult.awb || '',
+          'shipment.courier': shipmentResult.courier || '',
+          'shipment.shipprimeOrderId': shipmentResult.orderId || '',
+          'shipment.labelUrl': shipmentResult.labelUrl || '',
+          'shipment.blockedReason': '',
+        }
+      : {
+          'shipment.status': 'failed',
+          'shipment.blockedReason': shipmentResult.notServiceable
+            ? 'ShipPrime: destination not serviceable'
+            : shipmentResult.duplicateReference
+              ? 'ShipPrime: a shipment with this reference already exists — check the ShipPrime dashboard'
+              : `ShipPrime: ${shipmentResult.code || shipmentResult.error || 'unknown error'}`,
+        };
+
+    try {
+      await Order.updateMany({ _id: { $in: reservedOrders.map((o) => o._id) } }, { $set: shipmentUpdate });
+    } catch (err) {
+      logger.error(`Failed to record ShipPrime shipment result on order(s) for ${razorpayOrderId}:`, err.message);
+    }
+
+    if (!shipmentResult.ok) {
+      logger.error(`ShipPrime shipment creation failed for order ${razorpayOrderId}: ${shipmentUpdate['shipment.blockedReason']}`);
+    }
+  }
+
   return reservedOrders;
 }
 
@@ -357,6 +438,7 @@ router.post('/verify-payment', paymentLimiter, requireAuth, async (req, res) => 
         userId: req.session.userId,
         razorpayOrderId: razorpay_order_id,
         razorpayPaymentId: razorpay_payment_id,
+        shippingAddress: payment.checkoutAddress,
       });
     } catch (err) {
       if (err.isBookingConflict) {
@@ -479,7 +561,7 @@ router.post('/webhook', async (req, res) => {
     }
 
     try {
-      await fulfillPayment({ userId: payment.user, razorpayOrderId, razorpayPaymentId });
+      await fulfillPayment({ userId: payment.user, razorpayOrderId, razorpayPaymentId, shippingAddress: payment.checkoutAddress });
     } catch (err) {
       if (err.isBookingConflict) {
         // No browser waiting on a webhook — this needs a human to notice

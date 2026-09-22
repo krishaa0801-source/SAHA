@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AuthApiError, EMPTY_ADDRESS, fetchCurrentUser, logoutRequest, ProfileInput, StoredUser, updateProfile, verifyAddressRequest } from '../lib/auth';
+import { AuthApiError, EMPTY_ADDRESS, fetchCurrentUser, logoutRequest, ProfileInput, StoredUser, updateProfile } from '../lib/auth';
 import { fetchOrders, Order } from '../lib/orders';
 import OrderRow from '../components/OrderRow';
 import SiteHeader from '../components/SiteHeader';
@@ -17,15 +17,11 @@ export default function AccountPage() {
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState(false);
   const [saveError, setSaveError] = useState('');
-
-  // Verification is a separate, explicit step from saving — see
-  // server/services/addressVerification.js. Editing ANY address field
-  // after a successful verification invalidates it (handled in the field
-  // change handlers below), since the backend re-checks on save
-  // regardless and a stale ✓ would be actively misleading.
-  const [addressVerified, setAddressVerified] = useState(false);
-  const [verifying, setVerifying] = useState(false);
-  const [verifyResult, setVerifyResult] = useState<{ ok: boolean; text: string } | null>(null);
+  // Server-side field errors only (required-field/format issues on save) —
+  // no Geoapify/ShipPrime check happens from this page any more. Address
+  // validation against those providers now happens once, at checkout,
+  // where it actually matters for the order being placed — see
+  // client/src/pages/CartPage.tsx and components/CheckoutAddressStep.tsx.
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const [orders, setOrders] = useState<Order[] | null>(null);
@@ -40,7 +36,6 @@ export default function AccountPage() {
       }
       setUser(u);
       setProfile({ fname: u.fname, lname: u.lname, phone: u.phone, address: u.address });
-      setAddressVerified(u.addressVerified);
       setLoaded(true);
     });
     return () => {
@@ -50,38 +45,12 @@ export default function AccountPage() {
 
   function updateAddressField(key: keyof typeof profile.address, value: string) {
     setProfile((p) => ({ ...p, address: { ...p.address, [key]: value } }));
-    setAddressVerified(false);
-    setVerifyResult(null);
     setFieldErrors((f) => ({ ...f, [key]: '' }));
   }
 
   function updatePhone(value: string) {
     setProfile((p) => ({ ...p, phone: value }));
-    setAddressVerified(false);
-    setVerifyResult(null);
     setFieldErrors((f) => ({ ...f, phone: '' }));
-  }
-
-  async function handleVerifyAddress() {
-    setVerifying(true);
-    setVerifyResult(null);
-    setFieldErrors({});
-    try {
-      const result = await verifyAddressRequest(profile.address, profile.phone);
-      if (result.verified) {
-        setAddressVerified(true);
-        setVerifyResult({ ok: true, text: `Address verified — delivery available to ${result.city}, ${result.state}.` });
-      } else {
-        setAddressVerified(false);
-        setFieldErrors(result.fields || {});
-        setVerifyResult({ ok: false, text: result.error || 'Please check your address details.' });
-      }
-    } catch {
-      setAddressVerified(false);
-      setVerifyResult({ ok: false, text: 'Could not verify this address right now. Please try again.' });
-    } finally {
-      setVerifying(false);
-    }
   }
 
   useEffect(() => {
@@ -100,7 +69,6 @@ export default function AccountPage() {
     try {
       const updated = await updateProfile(profile);
       setUser(updated);
-      setAddressVerified(updated.addressVerified);
       setSaveMsg(true);
       setTimeout(() => setSaveMsg(false), 2600);
     } catch (err: any) {
@@ -108,10 +76,6 @@ export default function AccountPage() {
         navigate('/login', { replace: true });
         return;
       }
-      // The backend independently re-verifies on save (never trusts the
-      // client's ✓) — if it disagrees (e.g. the pincode stopped being
-      // serviceable in the moments since Verify was clicked), surface
-      // that here rather than a generic failure.
       if (err instanceof AuthApiError && err.fields) setFieldErrors(err.fields);
       setSaveError(err?.message || 'Could not save your profile. Please try again.');
     } finally {
@@ -219,7 +183,7 @@ export default function AccountPage() {
                 Delivery Address
               </h3>
               <p className="text-[0.68rem] mb-4" style={{ color: 'rgba(239,224,205,0.45)' }}>
-                Complete your delivery address, then verify it before saving.
+                This address is used to pre-fill checkout — you can always review and edit it there before placing an order.
               </p>
               <div className="mb-4">
                 <label className="field-label">House / Flat No. *</label>
@@ -314,38 +278,14 @@ export default function AccountPage() {
               </div>
 
               <button
-                onClick={handleVerifyAddress}
-                disabled={verifying}
-                className="px-8 py-3 rounded-sm font-bold text-xs uppercase tracking-[0.15em] transition-all flex items-center gap-2 disabled:opacity-70 border"
-                style={{ borderColor: 'rgba(201,163,107,0.5)', color: '#C9A36B', background: 'transparent' }}
-              >
-                <span className="material-symbols-outlined text-base">{verifying ? 'hourglass_top' : 'verified'}</span>
-                {verifying ? 'Verifying address…' : 'Verify Address'}
-              </button>
-
-              {verifyResult && (
-                <div className="text-xs mt-3 font-bold" style={{ color: verifyResult.ok ? '#4ade80' : '#f87171' }}>
-                  {verifyResult.ok ? '✓' : '✕'} {verifyResult.text}
-                </div>
-              )}
-
-              <hr className="divider" />
-
-              <button
                 onClick={handleSaveProfile}
-                disabled={saving || !addressVerified}
-                title={!addressVerified ? 'Verify your address before saving' : undefined}
-                className="px-8 py-3 rounded-sm font-bold text-xs uppercase tracking-[0.15em] transition-all flex items-center gap-2 disabled:opacity-40"
+                disabled={saving}
+                className="px-8 py-3 rounded-sm font-bold text-xs uppercase tracking-[0.15em] transition-all flex items-center gap-2 disabled:opacity-70"
                 style={{ background: '#C9A36B', color: '#453c2e' }}
               >
                 <span className="material-symbols-outlined text-base">save</span>
                 {saving ? 'Saving…' : 'Save Changes'}
               </button>
-              {!addressVerified && (
-                <p className="text-[0.68rem] mt-2" style={{ color: 'rgba(239,224,205,0.4)' }}>
-                  Verify your address above to enable saving.
-                </p>
-              )}
               {saveError && (
                 <div className="text-xs mt-3 font-bold" style={{ color: '#f87171' }}>
                   {saveError}

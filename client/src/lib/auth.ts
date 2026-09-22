@@ -38,12 +38,12 @@ export type StoredUser = {
   lname: string;
   email: string;
   phone: string;
+  // Saved from the Profile page — complete and well-formatted, but NOT
+  // Geoapify/ShipPrime-checked. That validation happens once, at
+  // checkout, against the address actually used for an order (see
+  // components/CheckoutAddressStep.tsx) — a saved profile address is a
+  // convenient pre-fill for checkout, never treated as pre-verified.
   address: Address;
-  // True only once this exact address passed both the Geoapify
-  // consistency check and ShipPrime serviceability — see
-  // server/services/addressVerification.js. Any edit to the address
-  // clears this until it's re-verified.
-  addressVerified: boolean;
   role: 'user' | 'admin';
 };
 
@@ -129,27 +129,6 @@ export type ProfileInput = {
   phone: string;
   address: Address;
 };
-
-// Purely advisory for the UI (see server/routes/auth.js's own comment on
-// POST /verify-address) — updateProfile below re-runs the identical check
-// server-side before ever saving, so this never needs to be trusted as
-// the actual gate, only as immediate feedback for the "VERIFY ADDRESS"
-// button.
-export type AddressVerifyResult = { verified: true; city: string; state: string } | { verified: false; fields?: Record<string, string>; error?: string };
-
-export async function verifyAddressRequest(address: Address, phone: string): Promise<AddressVerifyResult> {
-  const res = await fetch('/api/auth/verify-address', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-    credentials: 'include',
-    body: JSON.stringify({ address, phone }),
-  });
-  const data = await parseJsonResponse(res);
-  if (!res.ok || !data?.verified) {
-    return { verified: false, fields: data?.fields, error: data?.error };
-  }
-  return { verified: true, city: data.city, state: data.state };
-}
 
 export async function updateProfile(input: ProfileInput): Promise<StoredUser> {
   const res = await fetch('/api/auth/me', {
