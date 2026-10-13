@@ -76,7 +76,7 @@ app.use(
         scriptSrcAttr: ["'unsafe-inline'"],
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
-        imgSrc: ["'self'", 'data:', 'blob:', 'https://img.icons8.com', 'https://lh3.googleusercontent.com', 'https://*.razorpay.com', 'https://*.google-analytics.com', 'https://www.googletagmanager.com'],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https://img.icons8.com', 'https://lh3.googleusercontent.com', 'https://res.cloudinary.com', 'https://*.razorpay.com', 'https://*.google-analytics.com', 'https://www.googletagmanager.com'],
         connectSrc: ["'self'", 'https://*.razorpay.com', 'https://*.google-analytics.com', 'https://*.analytics.google.com', 'https://www.googletagmanager.com'],
         frameSrc: ["'self'", 'https://*.razorpay.com'],
         mediaSrc: ["'self'"],
