@@ -25,13 +25,14 @@ export default function CartPage() {
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [checkingOut, setCheckingOut] = useState(false);
   const [openingCheckout, setOpeningCheckout] = useState(false);
-  // Prefill only — the checkout modal always shows its own editable form,
-  // regardless of what (if anything) this contains, and nothing here ever
-  // blocks "Proceed to Checkout" from opening. Address completeness/
-  // validity is entirely checkout's concern now (Confirm Address + the
-  // server-side re-check in POST /api/payments/create-order) — see
-  // client/src/components/ConfirmOrderModal.tsx.
-  const [prefillUser, setPrefillUser] = useState<StoredUser | null>(null);
+  // The signed-in user's saved delivery address, fetched fresh from
+  // GET /api/auth/me each time checkout opens (so it survives refreshes
+  // and logout/login, and is only ever this user's own). It's saved there
+  // automatically by POST /api/payments/create-order once a checkout
+  // address passes validation, or explicitly from the Account page. It is
+  // only a pre-fill: the modal stays editable and the server re-validates
+  // whatever is actually submitted.
+  const [savedContact, setSavedContact] = useState<StoredUser | null>(null);
   const [showCheckout, setShowCheckout] = useState(false);
 
   useEffect(() => {
@@ -91,10 +92,10 @@ export default function CartPage() {
     setCouponError('');
   }
 
-  // "Proceed to Checkout" — always opens the checkout modal's address
-  // step (Step 1), pre-filled from the profile if one is on file, blank
-  // otherwise. Never blocks here; completeness/validity is checked once
-  // the customer clicks "Confirm Address" inside the modal.
+  // "Proceed to Checkout" — opens the checkout modal's address step
+  // pre-filled with the user's saved address, or empty if they have none.
+  // If loading it fails, checkout still opens with the empty form rather
+  // than blocking the customer.
   async function handleCheckout() {
     if (!cart || !cart.items.length) return;
     const incomplete = cart.items.find((it) => !it.size || !it.from || !it.to);
@@ -105,11 +106,12 @@ export default function CartPage() {
 
     setOpeningCheckout(true);
     try {
-      const user = await fetchCurrentUser();
-      setPrefillUser(user);
-      setShowCheckout(true);
+      setSavedContact(await fetchCurrentUser());
+    } catch {
+      setSavedContact(null);
     } finally {
       setOpeningCheckout(false);
+      setShowCheckout(true);
     }
   }
 
@@ -279,9 +281,9 @@ export default function CartPage() {
       {showCheckout && cart && (
         <ConfirmOrderModal
           cart={cart}
-          initialName={prefillUser ? `${prefillUser.fname} ${prefillUser.lname}`.trim() : ''}
-          initialPhone={prefillUser?.phone || ''}
-          initialAddress={prefillUser?.address || EMPTY_ADDRESS}
+          initialName={savedContact ? `${savedContact.fname} ${savedContact.lname}`.trim() : ''}
+          initialPhone={savedContact?.phone || ''}
+          initialAddress={savedContact?.address || EMPTY_ADDRESS}
           submitting={checkingOut}
           submitLabel={checkingOut ? 'Proceeding to payment…' : 'Pay Now'}
           onConfirmPay={handleConfirmAndPay}

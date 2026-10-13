@@ -30,8 +30,9 @@ const ADDRESS_FIELDS: { key: keyof Address; label: string; placeholder: string; 
 ];
 
 // The whole checkout-address sequence lives in this one modal: an
-// editable address form (Step 1, pre-filled from the profile but never
-// auto-trusted), a "Confirm Address" step that runs the real Geoapify +
+// editable address form (Step 1, pre-filled from the user's saved
+// address but never auto-trusted — create-order saves the validated
+// address back to the account), a "Confirm Address" step that runs the real Geoapify +
 // ShipPrime check (Step 2 — server/routes/payments.js POST
 // /confirm-address, same pipeline create-order re-runs for real), then
 // Order Summary + Pay Now (Step 3/4). Nothing here is cached from a
@@ -133,7 +134,7 @@ export default function ConfirmOrderModal({ cart, initialName, initialPhone, ini
               Delivery Address
             </h2>
             <p className="text-xs mb-5" style={{ color: 'rgba(239,224,205,0.5)' }}>
-              Enter or edit the address for this order — this doesn’t change your saved profile address.
+              Enter or edit the address for this order. We’ll save it to your account so it’s filled in next time.
             </p>
 
             <div className="mb-4">

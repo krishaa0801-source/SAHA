@@ -7,6 +7,7 @@ const Order = require('../models/Order');
 const Booking = require('../models/Booking');
 const Payment = require('../models/Payment');
 const Coupon = require('../models/Coupon');
+const User = require('../models/User');
 const requireAuth = require('../middleware/requireAuth');
 const { resolveCart } = require('../services/cartResolver');
 const { findValidCoupon } = require('../services/couponService');
@@ -72,6 +73,24 @@ router.post('/confirm-address', locationLimiter, requireAuth, async (req, res) =
   }
 });
 
+// Remembers a checkout address on the signed-in user's own account so the
+// next checkout can pre-fill it. Only ever called with an address that
+// has already passed checkCheckoutAddress (Geoapify + ShipPrime), and only
+// ever writes to req.session.userId's record. The recipient name is not
+// saved: it may legitimately differ from the account holder, and saving
+// it would silently rename the account. Never allowed to block payment —
+// a failed save just means the customer retypes next time.
+async function rememberCheckoutAddress(userId, checkoutAddress) {
+  const { name, phone, ...address } = checkoutAddress;
+  try {
+    const result = await User.updateOne({ _id: userId }, { $set: { address, phone } });
+    return result.matchedCount === 1;
+  } catch (err) {
+    logger.error('Failed to save checkout address to user profile:', err.message);
+    return false;
+  }
+}
+
 // unitId (see models/InventoryUnit.js) is internal inventory bookkeeping —
 // the confirmation response should tell the customer what they booked and
 // when, never which literal physical garment fulfilled it (see
@@ -104,6 +123,13 @@ router.post('/create-order', paymentLimiter, requireAuth, async (req, res) => {
     if (!addressCheck.ok) {
       return res.status(addressCheck.status).json({ error: addressCheck.error, fields: addressCheck.fields, incompleteAddress: addressCheck.status === 400 });
     }
+
+    // Saved as soon as the submitted address is fully validated, before
+    // the cart/availability checks — an item going out of stock shouldn't
+    // make the customer retype a perfectly good address. The order itself
+    // still snapshots its own copy (Payment.checkoutAddress ->
+    // Order.shippingAddress), so later profile edits never touch it.
+    const addressSaved = await rememberCheckoutAddress(req.session.userId, addressCheck.checkoutAddress);
 
     const cart = await Cart.findOne({ user: req.session.userId });
     if (!cart || !cart.items.length) {
@@ -153,7 +179,7 @@ router.post('/create-order', paymentLimiter, requireAuth, async (req, res) => {
       checkoutAddress: addressCheck.checkoutAddress,
     });
 
-    res.json({ order_id: order.id, amount: order.amount, currency: order.currency, summary: totals });
+    res.json({ order_id: order.id, amount: order.amount, currency: order.currency, summary: totals, addressSaved });
   } catch (err) {
     if (err.statusCode === 401) {
       return res.status(401).json({ error: 'Razorpay authentication failed.' });
