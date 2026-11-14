@@ -39,23 +39,29 @@ export default function SiteHeader({ active }: SiteHeaderProps) {
 
   return (
     <header
-      className="fixed top-0 left-0 right-0 z-[60] backdrop-blur-md border-b flex justify-between items-center w-full px-6 md:px-12 py-2"
+      className="fixed top-0 left-0 right-0 z-[60] backdrop-blur-md border-b flex justify-between items-center w-full px-6 md:px-12 py-1"
       style={{ background: 'rgba(61,26,56,0.92)', borderColor: 'rgba(201,163,107,0.2)' }}
     >
-      <div className="w-8 lg:hidden" />
-      <div className="h-16 flex items-center gap-3 absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0">
+      {/* Below lg the desktop nav (and its cart badge) is hidden — this is
+          the mobile/tablet cart link, in the slot that balances the
+          hamburger so the centred logo doesn't move. */}
+      <a href="/cart" className="w-8 lg:hidden relative flex items-center justify-center" style={{ color: '#C9A36B' }} aria-label={`My Cart${cartCount ? `, ${cartCount} item${cartCount === 1 ? '' : 's'}` : ''}`}>
+        <span className="material-symbols-outlined text-3xl">shopping_bag</span>
+        <span className={`nav-badge${cartCount > 0 ? ' show' : ''}`}>{cartCount}</span>
+      </a>
+      <div className="inset-y-0 lg:h-[72px] flex items-center gap-3 absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0">
         <a href="/index.html" className="flex items-center gap-3">
-          <div style={{ width: 64, height: 64, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="site-logo-box">
             <img
               alt="Saha's"
-              style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+              style={{ width: '100%', height: '100%', objectFit: 'contain', transform: 'scale(1.35)' }}
               src="/assets/logo.png"
               onError={(e) => {
                 e.currentTarget.style.display = 'none';
               }}
             />
           </div>
-          <span className="font-['Playfair_Display'] text-2xl tracking-wide hidden sm:block" style={{ color: '#C9A36B' }}>
+          <span className="font-['Playfair_Display'] text-2xl sm:text-3xl tracking-wide block whitespace-nowrap" style={{ color: '#C9A36B' }}>
             Saha's
           </span>
         </a>

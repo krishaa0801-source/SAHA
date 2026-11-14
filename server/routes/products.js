@@ -42,6 +42,10 @@ function toPublicProduct(product, rods, availableSizeSet) {
     ).filter((r) => r.slug),
     brand: product.brand,
     description: product.description,
+    // Search-only attributes for the Style Vault search box.
+    color: product.color || '',
+    material: product.material || '',
+    lengthType: product.fitProfile?.lengthType || null,
     price: product.price,
     securityDeposit: product.securityDeposit || 0,
     sizes: product.sizes.map((s) => ({ size: s.size, available: s.quantity > 0 && Boolean(availableSizeSet?.has(s.size)) })),

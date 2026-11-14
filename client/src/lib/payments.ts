@@ -25,7 +25,9 @@ export type CheckoutContact = { name: string; phone: string; address: Address };
 // addressVerification.js) without creating anything. POST /create-order
 // below re-runs the identical check server-side regardless, so this is
 // purely for fast UI feedback, never the actual gate.
-export async function confirmAddressRequest({ name, phone, address }: CheckoutContact): Promise<{ confirmed: true; city: string; state: string } | { confirmed: false; error?: string; fields?: Record<string, string> }> {
+// `summary` is the order total for THIS address (delivery is priced by its
+// PIN) — exactly what create-order will charge.
+export async function confirmAddressRequest({ name, phone, address }: CheckoutContact): Promise<{ confirmed: true; city: string; state: string; summary: CartTotals | null } | { confirmed: false; error?: string; fields?: Record<string, string> }> {
   const res = await fetch('/api/payments/confirm-address', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
@@ -36,7 +38,7 @@ export async function confirmAddressRequest({ name, phone, address }: CheckoutCo
   if (!res.ok || !data?.confirmed) {
     return { confirmed: false, error: data?.error, fields: data?.fields };
   }
-  return { confirmed: true, city: data.city, state: data.state };
+  return { confirmed: true, city: data.city, state: data.state, summary: data.summary || null };
 }
 
 // Takes no amount/currency/receipt — the server prices this entirely from

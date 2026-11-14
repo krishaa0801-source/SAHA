@@ -79,6 +79,11 @@ export default function ProductTable({ products, categories, onEdit, onView, onD
                     </span>
                   ))}
                 </div>
+                {!p.fitStatus?.bodyComplete && (
+                  <div className="admin-fit-flag" title={`Missing: ${p.fitStatus?.missing.join('; ') || 'fit data'}`}>
+                    Fit profile incomplete
+                  </div>
+                )}
               </td>
               <td>
                 <span className={`status-badge status-${p.status}`}>{STATUS_LABEL[p.status]}</span>

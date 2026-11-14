@@ -25,6 +25,7 @@ const {
 const { withAutoFormat, galleryImageKey } = require('../../utils/productImage');
 const { uploadLimiter } = require('../../middleware/rateLimiters');
 const logger = require('../../utils/logger');
+const { parseSizeFit, parseFitProfile, crossCheck, fitProfileStatus } = require('../../services/fitMatch/garmentInput');
 
 const router = express.Router();
 
@@ -61,6 +62,8 @@ function parseProductFields(body, categorySlugs) {
 
   data.brand = String(body.brand || '').trim();
   data.description = String(body.description || '').trim();
+  data.color = String(body.color || '').trim().slice(0, 60);
+  data.material = String(body.material || '').trim().slice(0, 60);
 
   const status = String(body.status || 'available').trim();
   if (!['available', 'rented', 'hidden'].includes(status)) errors.status = 'Invalid status.';
@@ -75,12 +78,30 @@ function parseProductFields(body, categorySlugs) {
   if (Array.isArray(sizes)) {
     const cleaned = [];
     const seen = new Set();
+    const fitErrors = [];
     for (const s of sizes) {
       if (!s || !SIZE_ENUM.includes(s.size) || seen.has(s.size)) continue;
       seen.add(s.size);
       const quantity = Math.max(0, Math.round(Number(s.quantity) || 0));
-      cleaned.push({ size: s.size, quantity });
+      // Saha Fit Match ranges/length for this size (inches) — see
+      // services/fitMatch/garmentInput.js. Blank stays null, never guessed.
+      const { fit, errors: sizeFitErrors } = parseSizeFit(s.fit, s.size);
+      fitErrors.push(...sizeFitErrors);
+      cleaned.push({ size: s.size, quantity, fit });
     }
+    // The garment-level block arrives as its own JSON field, same shape
+    // convention as `sizes`. A client that sends none (older admin build)
+    // gets nulls — the product is then simply flagged incomplete.
+    let fitProfileRaw = {};
+    try {
+      fitProfileRaw = JSON.parse(body.fitProfile || '{}');
+    } catch {
+      fitErrors.push('Fit profile was sent in an invalid format.');
+    }
+    const { fitProfile, errors: profileErrors } = parseFitProfile(fitProfileRaw);
+    fitErrors.push(...profileErrors, ...crossCheck(fitProfile, cleaned));
+    if (fitErrors.length) errors.fitProfile = fitErrors.join(' ');
+    else data.fitProfile = fitProfile;
     if (!cleaned.some((s) => s.quantity > 0)) {
       errors.sizes = 'Add at least one size with a stock quantity greater than 0.';
     } else {
@@ -197,6 +218,8 @@ function toAdminProduct(product, rods) {
     category: product.category,
     brand: product.brand,
     description: product.description,
+    color: product.color || '',
+    material: product.material || '',
     price: product.price,
     // `?? 0` covers products that predate this field on .lean() reads,
     // which skip the schema default (see models/Product.js).
@@ -211,6 +234,14 @@ function toAdminProduct(product, rods) {
     // models/Product.js for why an un-numbered rod is a valid state.
     rodPosition: product.rodPosition ?? null,
     rods: rodSlugs(product, rods),
+    fitProfile: {
+      stretchLevel: product.fitProfile?.stretchLevel ?? null,
+      fitType: product.fitProfile?.fitType ?? null,
+      lengthType: product.fitProfile?.lengthType ?? null,
+    },
+    // Flags products whose Fit Match data is incomplete so the admin can
+    // fill it in — nothing is ever estimated for them.
+    fitStatus: fitProfileStatus(product),
     createdAt: product.createdAt,
     updatedAt: product.updatedAt,
   };
@@ -507,9 +538,12 @@ router.post('/:id/duplicate', async (req, res) => {
       category: source.category,
       brand: source.brand,
       description: source.description,
+      color: source.color || '',
+      material: source.material || '',
       price: source.price,
       securityDeposit: source.securityDeposit || 0,
       sizes: source.sizes,
+      fitProfile: source.fitProfile,
       image,
       galleryImages,
       status: 'hidden',

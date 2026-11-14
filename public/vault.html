@@ -75,8 +75,14 @@ button{font-family:inherit;cursor:pointer}
 img,svg{display:block}
 
 /* ============ SITE HEADER ============ */
-.logo-icon-container{width:64px;height:64px;display:flex;align-items:center;justify-content:center}
+.logo-icon-container{width:72px;height:72px;display:flex;align-items:center;justify-content:center}
 .logo-icon-img{width:100%;height:100%;object-fit:contain}
+/* logo.png has a wide transparent margin — scale the header emblem up so it
+   reads larger without making the header taller (footer logos unaffected). */
+header .logo-icon-img{transform:scale(1.35)}
+/* Below the desktop nav breakpoint the header is a single short row (the
+   logo is absolutely centred in it), so the emblem box is smaller there. */
+@media (max-width:1023px){header .logo-icon-container{width:52px;height:52px}}
 .nav-badge{
   display:none;position:absolute;top:-6px;right:-10px;min-width:16px;height:16px;padding:0 4px;
   border-radius:999px;background:var(--gold);color:var(--btn-text);
@@ -112,37 +118,45 @@ img,svg{display:block}
   .cart-toast.show{transform:none}
 }
 
-/* ============ IN-PAGE SEARCH ============ */
-.hero-search{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;padding:0 16px;margin-top:0}
+/* ============ IN-PAGE SEARCH ============
+   Slim pill: one hairline gold border, a soft lift, and a clear (×)
+   button that only appears once something is typed. */
+.hero-search{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;padding:0 16px;margin-top:0}
 .search{
-  display:flex;align-items:center;gap:12px;
+  display:flex;align-items:center;gap:10px;
+  height:44px;
   background:var(--gold-light);
-  border:1px solid rgba(201,163,107,.4);
+  border:1px solid rgba(201,163,107,.55);
   border-radius:999px;
-  padding:13px 22px;
+  padding:0 8px 0 18px;
   width:min(500px,92vw);
-  box-shadow:0 10px 30px rgba(0,0,0,.28);
-  transition:width .35s var(--ease-soft),border-color .3s,box-shadow .3s;
+  box-shadow:0 4px 16px rgba(0,0,0,.2);
+  transition:width .35s var(--ease-soft),border-color .3s,box-shadow .3s,background .3s;
 }
 .search:focus-within{
   width:min(560px,94vw);
-  border-color:var(--gold);
-  box-shadow:0 0 0 1px var(--gold),0 0 26px rgba(201,163,107,.35),0 10px 30px rgba(0,0,0,.28);
+  background:#E0C79E;
+  border-color:var(--gold-bright);
+  box-shadow:0 0 0 3px rgba(253,211,151,.22),0 4px 16px rgba(0,0,0,.2);
 }
-.search svg{flex:none}
+.search svg{flex:none;opacity:.75}
 .search input{
-  background:none;border:none;outline:none;
-  color:var(--btn-text);font-size:.95rem;width:100%;font-family:inherit;
+  background:none;border:none;outline:none;min-width:0;
+  color:var(--btn-text);font-size:.9rem;letter-spacing:.01em;width:100%;font-family:inherit;
 }
-.search input::placeholder{color:rgba(69,60,46,.55)}
+.search input::placeholder{color:rgba(69,60,46,.6)}
+.search input::-webkit-search-cancel-button{display:none}
+.search-clear{
+  flex:none;display:none;place-items:center;width:28px;height:28px;border-radius:999px;
+  background:rgba(69,60,46,.12);border:none;color:var(--btn-text);font-size:.9rem;line-height:1;
+  transition:background .2s;
+}
+.search-clear:hover{background:rgba(69,60,46,.22)}
+.search.has-text .search-clear{display:grid}
 
 @media (min-width:901px){
-  .search{
-    width:min(680px,52vw);
-    padding:10px 26px;
-    box-shadow:0 6px 22px rgba(0,0,0,.22);
-  }
-  .search:focus-within{width:min(720px,54vw)}
+  .search{width:min(640px,50vw)}
+  .search:focus-within{width:min(680px,52vw)}
 }
 
 /* ============ HERO ============ */
@@ -151,9 +165,9 @@ img,svg{display:block}
 /* ============ FILTER TOGGLE ============ */
 .filter-toggle{
   display:grid;place-items:center;flex:none;
-  width:48px;height:48px;border-radius:999px;
-  background:var(--gold-light);border:1px solid rgba(201,163,107,.4);
-  color:var(--btn-text);box-shadow:0 10px 30px rgba(0,0,0,.28);
+  width:44px;height:44px;border-radius:999px;
+  background:var(--gold-light);border:1px solid rgba(201,163,107,.55);
+  color:var(--btn-text);box-shadow:0 4px 16px rgba(0,0,0,.2);
   transition:background .25s,transform .25s var(--ease-spring),box-shadow .25s,color .25s,border-color .25s;
 }
 .filter-toggle .material-symbols-outlined{font-size:1.35rem}
@@ -221,6 +235,14 @@ img,svg{display:block}
   transition:border-color .25s,color .25s;
 }
 .filter-clear:hover{border-bottom-color:var(--gold);color:var(--gold-bright)}
+.filter-actions{margin-left:auto;display:flex;align-items:center;gap:14px}
+.filter-actions .filter-clear{margin-left:0}
+.filter-apply{
+  background:var(--gold);color:var(--btn-text);border:none;border-radius:999px;
+  padding:8px 20px;font-size:.75rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+  transition:background .2s,transform .2s var(--ease-spring),box-shadow .2s;
+}
+.filter-apply:hover{background:var(--gold-bright);transform:translateY(-1px);box-shadow:0 6px 18px rgba(253,211,151,.3)}
 .avail-toggle{display:inline-flex;align-items:center;gap:8px;font-weight:600}
 .avail-toggle i{width:8px;height:8px;border-radius:99px;background:var(--ok);box-shadow:0 0 8px rgba(127,168,107,.7);flex:none}
 .avail-toggle[aria-pressed="true"] i{background:var(--btn-text);box-shadow:none}
@@ -228,14 +250,14 @@ img,svg{display:block}
 /* ============ VAULT / RODS ============ */
 .vault{max-width:1280px;margin:0 auto;padding:8px clamp(12px,3vw,32px) 120px}
 .rod-section{
-  margin-top:64px;
+  margin-top:36px;
   opacity:0;transform:translateY(40px);
   transition:opacity .8s var(--ease-soft),transform .8s var(--ease-soft);
 }
 .rod-section:first-of-type{margin-top:24px}
 .rod-section.in{opacity:1;transform:none}
 .rod-section::after{
-  content:"";display:block;height:1px;max-width:920px;margin:72px auto 0;
+  content:"";display:block;height:1px;max-width:920px;margin:36px auto 0;
   background:linear-gradient(90deg,transparent,rgba(201,163,107,.55),transparent);
 }
 .rod-section:last-of-type::after{display:none}
@@ -264,6 +286,12 @@ img,svg{display:block}
 }
 .rod-items::-webkit-scrollbar{height:6px}
 .rod-items::-webkit-scrollbar-thumb{background:rgba(201,163,107,.5);border-radius:3px}
+/* Touch screens: the thin scrollbar line under each rod didn't read as
+   "swipe for more", so it's replaced by arrow buttons at the rod's edges
+   (only while there's more to see in that direction — see
+   setupRodScrollHints() in the script). Desktop keeps its scrollbar. */
+.rod-scroll-hint{display:none}
+@keyframes hint-nudge{0%,100%{transform:translateY(-50%)}50%{transform:translate(4px,-50%)}}
 .piece{
   flex:none;width:150px;
   margin-left:-52px; /* ~35% overlap, exactly like a real rack */
@@ -293,12 +321,23 @@ img,svg{display:block}
    cards (.fig) keep working unchanged below. The product detail sidebar
    shows a plain .garment-photo instead (see further down) — same idea,
    just no rod to hang from. */
+/* Dark-outfit visibility on the plum background: a soft champagne
+   "spotlight" behind each garment and a thin light-gold rim light around
+   its silhouette, instead of the old dark drop-shadow (which made black,
+   navy and wine pieces melt into the plum). Dark photos also get a small
+   brightness lift — only those, see markDarkGarments() in the script. */
+.piece::before{
+  content:"";position:absolute;z-index:-1;pointer-events:none;
+  left:-6%;right:-6%;top:28px;bottom:4%;
+  background:radial-gradient(closest-side,rgba(239,224,205,.15),rgba(239,224,205,.06) 55%,transparent 100%);
+}
 .piece .hanging-garment{
   display:block;position:relative;width:100%;overflow:visible;
   transition:transform .25s var(--ease-spring),filter .25s var(--ease-soft);
   transform-origin:50% 6%;
-  filter:drop-shadow(0 16px 18px rgba(0,0,0,.4)) drop-shadow(0 5px 7px rgba(0,0,0,.28));
+  filter:drop-shadow(0 0 1px rgba(253,211,151,.55)) drop-shadow(0 0 7px rgba(253,211,151,.14));
 }
+.piece.is-dark .hanging-garment-img{filter:brightness(1.18)}
 .rod-items .hanging-garment{--rod-offset:20px}
 .hanging-garment-img{position:relative;display:block;width:100%;height:auto}
 
@@ -307,11 +346,38 @@ img,svg{display:block}
    rules further down, since it's a layout concern of that container. */
 .garment-photo{display:block;width:100%;height:auto}
 
+/* Multi-photo products: swipeable strip inside .detail-stage (GarmentPhoto.jsx). */
+.garment-gallery{position:relative;width:100%;height:100%}
+.garment-gallery-track{
+  display:flex;width:100%;height:100%;
+  overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;
+  scrollbar-width:none;overscroll-behavior-x:contain;border-radius:14px;
+}
+.garment-gallery-track::-webkit-scrollbar{display:none}
+.garment-gallery-track:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.garment-gallery-slide{flex:0 0 100%;height:100%;scroll-snap-align:center;display:grid;place-items:center}
+.garment-gallery-nav{
+  position:absolute;top:50%;transform:translateY(-50%);z-index:2;
+  width:36px;height:36px;border-radius:999px;display:grid;place-items:center;
+  background:rgba(61,26,56,.75);border:1px solid rgba(201,163,107,.5);color:var(--gold-bright);
+  transition:opacity .2s,background .2s;
+}
+.garment-gallery-nav:hover{background:rgba(61,26,56,.95)}
+.garment-gallery-nav:disabled{opacity:0;pointer-events:none}
+.garment-gallery-nav.prev{left:4px}
+.garment-gallery-nav.next{right:4px}
+.garment-gallery-dots{position:absolute;left:0;right:0;bottom:6px;z-index:2;display:flex;justify-content:center;gap:6px}
+.garment-gallery-dot{width:7px;height:7px;padding:0;border:none;border-radius:999px;background:rgba(239,224,205,.45);transition:width .25s,background .25s}
+.garment-gallery-dot.active{width:18px;background:var(--gold-bright)}
+
 .piece:hover,.piece:focus-visible,.piece.open{z-index:40}
-.piece:hover .fig,.piece:focus-visible .fig,.piece.open .fig,
-.piece:hover .hanging-garment,.piece:focus-visible .hanging-garment,.piece.open .hanging-garment{
+.piece:hover .fig,.piece:focus-visible .fig,.piece.open .fig{
   transform:translateY(-18px) scale(1.12) rotate(.6deg);
   filter:drop-shadow(0 32px 34px rgba(0,0,0,.55)) drop-shadow(0 10px 12px rgba(0,0,0,.35)) drop-shadow(0 0 18px rgba(253,211,151,.18));
+}
+.piece:hover .hanging-garment,.piece:focus-visible .hanging-garment,.piece.open .hanging-garment{
+  transform:translateY(-18px) scale(1.12) rotate(.6deg);
+  filter:drop-shadow(0 0 1px rgba(253,211,151,.7)) drop-shadow(0 0 16px rgba(253,211,151,.24));
 }
 .piece.shift-l .fig,.piece.shift-l .hanging-garment{transform:translateX(-16px) rotate(-1.2deg)}
 .piece.shift-r .fig,.piece.shift-r .hanging-garment{transform:translateX(16px) rotate(1.2deg)}
@@ -337,6 +403,9 @@ img,svg{display:block}
   opacity:0;pointer-events:none;transition:opacity .35s;
 }
 .overlay.show{opacity:1;pointer-events:auto}
+/* While the product drawer is open the vault behind it stays still. */
+html.drawer-open,html.drawer-open body{overflow:hidden}
+.overlay{touch-action:none}
 .sidebar{
   position:fixed;top:0;right:0;height:100dvh;z-index:310;
   width:min(480px,100vw);
@@ -608,11 +677,31 @@ h3.section-title{
   .filter-toggle{width:40px;height:40px;flex:none}
   .filter-toggle .material-symbols-outlined{font-size:1.15rem}
   .filter-clear-badge{width:17px;height:17px;font-size:.75rem;top:-5px;right:-5px}
+  .search{height:40px;padding:0 6px 0 16px}
+  .rod-items{scrollbar-width:none}
+  .rod-items::-webkit-scrollbar{display:none}
+  .rod-scroll-hint{
+    position:absolute;top:50%;z-index:5;transform:translateY(-50%);
+    display:grid;place-items:center;width:34px;height:34px;padding:0;border-radius:999px;
+    background:rgba(61,26,56,.82);border:1px solid rgba(201,163,107,.55);color:var(--gold-bright);
+    box-shadow:0 4px 14px rgba(0,0,0,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  }
+  .rod-scroll-hint .material-symbols-outlined{font-size:1.3rem}
+  .rod-scroll-hint.next{right:2px;animation:hint-nudge 1.8s ease-in-out infinite}
+  .rod-scroll-hint.prev{left:2px}
+  .rod-scroll-hint[hidden]{display:none}
 }
 @media (max-width:600px){
   .sidebar{width:100vw;border-radius:0;border-left:none}
   .piece{width:112px;margin-left:-39px}
   .rod-head h2{font-size:1.3rem}
+  /* A slimmer rod on phones so it frames the outfits instead of competing
+     with them — same centre line, half the thickness. */
+  .rod-bar{top:51.5px;height:3px;box-shadow:0 2px 5px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.5)}
+  .rod-bar::before,.rod-bar::after{top:-3px;width:7px;height:9px;border-radius:3px}
+  .rod-bar::before{left:-4px}
+  .rod-bar::after{right:-4px}
+  .filter-actions{margin-left:0;width:100%;justify-content:flex-end}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
@@ -624,14 +713,14 @@ h3.section-title{
 <body class="bg-surface text-on-surface font-aptos overflow-x-hidden">
 
 <!-- ════════════════ SITE HEADER ════════════════ -->
-<header class="fixed top-0 left-0 right-0 z-[60] backdrop-blur-md border-b flex justify-between items-center w-full px-6 md:px-12 py-2" style="background:rgba(61,26,56,0.92);border-color:rgba(201,163,107,0.2);">
-  <div class="w-8 lg:hidden"></div>
-  <div class="h-16 flex items-center gap-3 absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0">
+<header class="fixed top-0 left-0 right-0 z-[60] backdrop-blur-md border-b flex justify-between items-center w-full px-6 md:px-12 py-1" style="background:rgba(61,26,56,0.92);border-color:rgba(201,163,107,0.2);">
+  <a href="/cart" class="w-8 lg:hidden relative flex items-center justify-center" style="color:#C9A36B;" aria-label="My Cart"><span class="material-symbols-outlined text-3xl">shopping_bag</span><span class="nav-badge" data-cart-count></span></a>
+  <div class="inset-y-0 lg:h-[72px] flex items-center gap-3 absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0">
     <a href="index.html" class="flex items-center gap-3">
       <div class="logo-icon-container">
         <img alt="Saha's" class="logo-icon-img" src="assets/logo.png" onerror="this.style.display='none'"/>
       </div>
-      <span class="font-['Playfair_Display'] text-2xl tracking-wide hidden sm:block" style="color:#C9A36B;">Saha's</span>
+      <span class="font-['Playfair_Display'] text-2xl sm:text-3xl tracking-wide block whitespace-nowrap" style="color:#C9A36B;">Saha's</span>
     </a>
   </div>
   <nav class="hidden lg:flex gap-6 items-center">
@@ -671,7 +760,8 @@ h3.section-title{
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#453C2E" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
         <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
       </svg>
-      <input id="searchInput" type="search" placeholder="Search the vault — gowns, brands, occasions…" aria-label="Search outfits">
+      <input id="searchInput" type="search" placeholder="Search by name, colour, length, fabric…" aria-label="Search outfits">
+      <button class="search-clear" id="searchClear" type="button" aria-label="Clear search">&times;</button>
     </div>
     <div class="filter-toggle-wrap">
       <button class="filter-toggle" id="filterToggleBtn" aria-expanded="false" aria-controls="filtersPanel" aria-label="Show filters">
@@ -696,7 +786,10 @@ h3.section-title{
   </div>
   <div class="filter-group">
     <button class="chip avail-toggle" id="availNowBtn" aria-pressed="false"><i aria-hidden="true"></i>Available Now</button>
-    <button class="filter-clear" id="clearFilters">Clear all</button>
+    <div class="filter-actions">
+      <button class="filter-clear" id="clearFilters">Clear all</button>
+      <button class="filter-apply" id="applyFilters" type="button">Apply</button>
+    </div>
   </div>
 </section>
 
@@ -828,7 +921,19 @@ function renderStars(avg, sizeRem) {
 // Shapes a /api/products item into exactly what Card.jsx/HangingGarment.jsx
 // already expect (id, name, brand, image, sizes, price, tags, avail,
 // collectionName) — so vault-react itself needs no changes at all.
+// Fit Match garment length (Product.fitProfile.lengthType) → the words a
+// shopper would actually type for it.
+const LENGTH_SEARCH_WORDS = {
+  MINI: 'mini short',
+  ABOVE_KNEE: 'above knee short',
+  KNEE: 'knee length',
+  MIDI: 'midi',
+  MAXI: 'maxi long',
+  FLOOR: 'floor length long gown',
+};
+
 function toVaultItem(p, categoryNameBySlug) {
+  const collectionName = categoryNameBySlug.get(p.category) || p.category;
   return {
     id: p.id,
     name: p.name,
@@ -836,6 +941,15 @@ function toVaultItem(p, categoryNameBySlug) {
     image: p.image,
     detailImage: p.detailImage,
     detailThumbnail: p.detailThumbnail,
+    galleryImages: p.galleryImages || [],
+    // Everything the search box matches against (see applyFilters):
+    // name, brand, every rod/collection it hangs on, description, and the
+    // optional colour/material/length attributes.
+    searchText: [
+      p.name, p.brand, collectionName,
+      ...(p.rods || []).map((r) => categoryNameBySlug.get(r.slug) || r.slug),
+      p.description, p.color, p.material, LENGTH_SEARCH_WORDS[p.lengthType] || '',
+    ].filter(Boolean).join(' ').toLowerCase(),
     description: p.description,
     category: p.category,
     // Every rod this ONE garment hangs on: [{slug, position}]. renderVault()
@@ -843,7 +957,7 @@ function toVaultItem(p, categoryNameBySlug) {
     // can hang on several rods — it is never duplicated, and its position
     // on each rod is independent of the others.
     rods: Array.isArray(p.rods) && p.rods.length ? p.rods : [{ slug: p.category, position: null }],
-    collectionName: categoryNameBySlug.get(p.category) || p.category,
+    collectionName,
     price: p.price,
     securityDeposit: p.securityDeposit || 0,
     sizes: p.sizes.filter((s) => s.available).map((s) => s.size),
@@ -854,6 +968,10 @@ function toVaultItem(p, categoryNameBySlug) {
 }
 
 async function loadCatalog() {
+  // Admin pricing tiers for the drawer's price card — fetched alongside the
+  // catalog; keeps the built-in defaults if it fails (the server prices the
+  // real charge anyway).
+  const tiersPromise = fetch('/api/pricing/tiers').then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const [categoriesRes, productsRes] = await Promise.all([
     fetch('/api/categories'),
     // sort=rod is the admin-arranged rod order (Admin Panel > Rod Order,
@@ -865,6 +983,10 @@ async function loadCatalog() {
   ]);
   const categoriesData = categoriesRes.ok ? await categoriesRes.json() : { categories: [] };
   const productsData = productsRes.ok ? await productsRes.json() : { products: [] };
+  const tiersData = await tiersPromise;
+  if (tiersData && Array.isArray(tiersData.tiers) && tiersData.tiers.length) {
+    PRICING_TIERS = tiersData.tiers.map((t) => ({ min: t.min, max: t.max == null ? Infinity : t.max, mult: t.multiplier, label: t.label }));
+  }
   CATEGORIES = categoriesData.categories || [];
   const categoryNameBySlug = new Map(CATEGORIES.map((c) => [c.slug, c.name]));
   ITEMS = (productsData.products || []).map((p) => toVaultItem(p, categoryNameBySlug));
@@ -907,6 +1029,7 @@ function renderVault() {
       window.VaultReact.mountRack(rack, colItems);
     }
     vault.appendChild(sec);
+    watchRack(sec.querySelector('.rod-wrap'), rack);
     // Rods are created asynchronously (after the /api/products fetch
     // resolves), so the scroll-reveal IntersectionObserver's one-time
     // querySelectorAll pass (further down this script) never sees them —
@@ -918,6 +1041,102 @@ function renderVault() {
     // invoked from the bootstrap at the bottom, after the whole script
     // has executed once).
     io.observe(sec);
+  });
+}
+
+/* ---------- per-rod extras, once React has rendered the rack ----------
+   React 18 commits each rack asynchronously, so both of these key off a
+   MutationObserver on the rack rather than running right after
+   renderVault(). */
+function watchRack(wrap, rack) {
+  const updateHints = setupRodScrollHints(wrap, rack);
+  const onRender = () => {
+    updateHints();
+    markDarkGarments(rack);
+  };
+  new MutationObserver(onRender).observe(rack, { childList: true });
+  onRender();
+}
+
+// Touch-screen "more this way" arrows at each end of a rod (CSS shows them
+// only at ≤900px wide, where the scrollbar is hidden). Each arrow appears
+// only while there is more to scroll in its direction; tapping scrolls by
+// most of a screen.
+function setupRodScrollHints(wrap, rack) {
+  const make = (dir, icon, label) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `rod-scroll-hint ${dir}`;
+    b.setAttribute('aria-label', label);
+    b.hidden = true;
+    b.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">${icon}</span>`;
+    b.addEventListener('click', () => rack.scrollBy({ left: (dir === 'next' ? 1 : -1) * rack.clientWidth * 0.8, behavior: 'smooth' }));
+    wrap.appendChild(b);
+    return b;
+  };
+  const prev = make('prev', 'chevron_left', 'Scroll back');
+  const next = make('next', 'chevron_right', 'See more outfits');
+  function update() {
+    const max = rack.scrollWidth - rack.clientWidth;
+    prev.hidden = rack.scrollLeft <= 4;
+    next.hidden = max <= 4 || rack.scrollLeft >= max - 4;
+  }
+  rack.addEventListener('scroll', update, { passive: true });
+  addEventListener('resize', update, { passive: true });
+  return update;
+}
+
+// Auto-brighten dark outfits: measures each hanger photo's average
+// brightness (opaque pixels only — the photos are transparent PNGs) and
+// tags the dark ones with .is-dark, which gets a small brightness lift in
+// CSS. Light outfits are never touched. The measurement uses a separate,
+// tiny CORS-enabled copy of the photo (Cloudinary sends
+// Access-Control-Allow-Origin: *), so the <img> on the rack itself is never
+// given a crossOrigin attribute and can't be broken by this; if the copy
+// can't be read for any reason the outfit is simply left as it is.
+const darkImageChecks = new Map();
+const DARK_LUMINANCE = 70; // average 0–255 luminance below which a photo counts as dark
+function isDarkImage(src) {
+  if (darkImageChecks.has(src)) return darkImageChecks.get(src);
+  const check = new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth, h = img.naturalHeight;
+        if (!w || !h) return resolve(false);
+        const scale = Math.min(1, 40 / Math.max(w, h));
+        const cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = cw; canvas.height = ch;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, cw, ch);
+        const d = ctx.getImageData(0, 0, cw, ch).data;
+        let sum = 0, n = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i + 3] < 128) continue;
+          sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+          n++;
+        }
+        resolve(n > 20 && sum / n < DARK_LUMINANCE);
+      } catch (e) {
+        resolve(false); // unreadable (no CORS) — leave this outfit unchanged
+      }
+    };
+    img.onerror = () => resolve(false);
+    // Cloudinary can serve a 40px PNG (transparency kept) just for this.
+    img.src = src.includes('/image/upload/f_auto,q_auto/') ? src.replace('/image/upload/f_auto,q_auto/', '/image/upload/f_png,w_40/') : src;
+  });
+  darkImageChecks.set(src, check);
+  return check;
+}
+function markDarkGarments(rack) {
+  rack.querySelectorAll('.piece').forEach((piece) => {
+    if (piece.dataset.darkChecked) return;
+    const img = piece.querySelector('.hanging-garment-img');
+    if (!img || !img.getAttribute('src')) return;
+    piece.dataset.darkChecked = '1';
+    isDarkImage(img.getAttribute('src')).then((dark) => piece.classList.toggle('is-dark', dark));
   });
 }
 
@@ -985,7 +1204,9 @@ function chipRow(hostId,items,set){
     host.appendChild(c);
   });
 }
-chipRow('sizeChips',['XS','S','M','L','XL','XXL'].map(s=>[s,s]),state.sizes);
+// XL/XXL aren't offered as shopper-facing filters (products can still
+// carry those sizes; this is only the filter row).
+chipRow('sizeChips',['XS','S','M','L'].map(s=>[s,s]),state.sizes);
 const availBtn=document.getElementById('availNowBtn');
 availBtn.addEventListener('click',()=>{
   state.availNow=!state.availNow;
@@ -997,6 +1218,15 @@ document.getElementById('clearFilters').addEventListener('click',()=>{
   // filters, not what the shopper typed into the search box.
   clearActiveFilters();
   applyFilters();
+});
+// Filters already preview live as chips are tapped; Apply confirms the
+// selection, closes the panel and brings the results into view.
+document.getElementById('applyFilters').addEventListener('click',e=>{
+  e.stopPropagation();
+  applyFilters();
+  setFiltersOpen(false);
+  const first=[...document.querySelectorAll('.rod-section')].find(sec=>sec.style.display!=='none');
+  (first||vault).scrollIntoView({behavior:reduceMotion?'auto':'smooth',block:'start'});
 });
 
 /* ---------- filter panel toggle ---------- */
@@ -1029,11 +1259,22 @@ document.addEventListener('click',e=>{
   setFiltersOpen(false);
 });
 updateFilterBadge();
-let qT;document.getElementById('searchInput').addEventListener('input',e=>{
+const searchInput=document.getElementById('searchInput');
+const searchBox=searchInput.closest('.search');
+let qT;searchInput.addEventListener('input',e=>{
+  searchBox.classList.toggle('has-text',e.target.value.length>0);
   clearTimeout(qT);qT=setTimeout(()=>{state.q=e.target.value.trim().toLowerCase();applyFilters()},180);
+});
+document.getElementById('searchClear').addEventListener('click',()=>{
+  searchInput.value='';searchBox.classList.remove('has-text');
+  state.q='';applyFilters();searchInput.focus();
 });
 function applyFilters(){
   let anyVisible=false;
+  // Every word must match somewhere (name, brand, collection, description,
+  // colour, material, length) — so "black satin midi" narrows, and a single
+  // word or exact phrase still matches exactly as before.
+  const qWords=state.q?state.q.split(/\s+/).filter(Boolean):[];
   document.querySelectorAll('.rod-section').forEach(sec=>{
     let n=0;
     sec.querySelectorAll('.piece').forEach(p=>{
@@ -1042,7 +1283,7 @@ function applyFilters(){
         (!state.sizes.size||sizes.some(s=>state.sizes.has(s)))&&
         (!state.cats.size ||tags.some(t=>state.cats.has(t)))&&
         (!state.availNow  ||p.dataset.avail==='now')&&
-        (!state.q||p.dataset.search.includes(state.q));
+        (!qWords.length||qWords.every(w=>p.dataset.search.includes(w)));
       p.style.display=ok?'':'none';
       if(ok)n++;
     });
@@ -1137,9 +1378,10 @@ function syncCartRemove(itemId){
    and the cart page already use (a qty of 3 on one line still reads as 1),
    so all three surfaces agree. */
 function setCartBadge(n){
-  const c=document.getElementById('cartCount');
-  if(!c)return;
-  c.textContent=n;c.classList.toggle('show',n>0);
+  // Desktop nav badge + the mobile header cart icon's badge.
+  document.querySelectorAll('#cartCount, [data-cart-count]').forEach(c=>{
+    c.textContent=n;c.classList.toggle('show',n>0);
+  });
 }
 function updateCartBadge(){
   setCartBadge(CartStore.getAll().length);
@@ -1183,17 +1425,31 @@ overlay.addEventListener('click',closeSidebar);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sidebar.classList.contains('show'))closeSidebar()});
 function closeSidebar(){
   sidebar.classList.remove('show');overlay.classList.remove('show');
+  document.documentElement.classList.remove('drawer-open');
   if(openPiece)openPiece.classList.remove('open');openPiece=null;
   if(lastFocus)lastFocus.focus();
+  setProductParam(null);
+}
+// Keeps ?product=<id> in the address bar matching whichever sidebar is open
+// (cleared on close), so a refresh reopens the same product and plain vault
+// browsing gets a plain URL back. replaceState, not pushState — opening a
+// product shouldn't add Back-button entries.
+function setProductParam(id){
+  try{
+    const url=new URL(location.href);
+    if(id)url.searchParams.set('product',id);else url.searchParams.delete('product');
+    history.replaceState(history.state,'',url);
+  }catch(e){}
 }
 
-// Mirrors server/services/pricing.js's RENTAL_PRICING_TIERS/getPricingTier
-// exactly — a rental is a ONE-TIME flat fee for the chosen tier, never
-// price × number of days. This drives both the always-visible tier table
-// below and the live "Estimated total" once dates are picked; the server
-// re-derives the real charge from the same rule independently, so this is
-// display-only and never trusted for the actual amount charged.
-const PRICING_TIERS=[
+// The admin's rental pricing tiers (Admin > Pricing & Delivery), loaded
+// from GET /api/pricing/tiers in loadCatalog() — the same tiers
+// server/services/pricing.js charges with. A rental is a ONE-TIME flat fee
+// for the chosen tier, never price × number of days. This only drives the
+// drawer's live total; the server re-derives the real charge itself, so
+// it's display-only. The defaults below (the original fixed tiers) are
+// only used if that request fails.
+let PRICING_TIERS=[
   {min:1,max:2,mult:1,label:'1–2 Days'},
   {min:3,max:7,mult:1.3,label:'3–7 Days'},
   {min:8,max:Infinity,mult:1.5,label:'8+ Days'}
@@ -1202,8 +1458,48 @@ function tierForDays(days){
   return PRICING_TIERS.find(t=>days>=t.min&&days<=t.max)||PRICING_TIERS[PRICING_TIERS.length-1];
 }
 
+// Add to Cart, Rent Now and Share need an account: a signed-out shopper is
+// sent to log in, then straight back to this product (login reads ?next=,
+// and the URL already carries ?product=<id> while the drawer is open).
+function requireLogin(){
+  if(isLoggedIn())return true;
+  location.href='/login?next='+encodeURIComponent(location.pathname+location.search);
+  return false;
+}
+
+// Delivery PIN: remembered on this device after a successful check, and
+// each PIN's result is reused for a few minutes so reopening products
+// doesn't re-query the courier APIs every time.
+const PIN_KEY='sahas_pin';
+const pinChecks=new Map();
+const PIN_CHECK_TTL_MS=5*60*1000;
+function savedPin(){try{return localStorage.getItem(PIN_KEY)||''}catch(e){return ''}}
+function savePin(pin){try{localStorage.setItem(PIN_KEY,pin)}catch(e){}}
+function checkPinCached(pin){
+  const hit=pinChecks.get(pin);
+  if(hit&&Date.now()-hit.at<PIN_CHECK_TTL_MS)return hit.result;
+  const result=VaultAPI.checkDeliveryBuffer(pin).then(r=>{if(!r.ok)pinChecks.delete(pin);return r});
+  pinChecks.set(pin,{at:Date.now(),result});
+  return result;
+}
+// Courier pickup is the same day for orders before 4 PM (India time), the
+// next day after that; Mumbai is delivered within 2 days of pickup — all
+// computed server-side (server/services/logisticsBuffer.js).
+function deliveryMessage(r){
+  const day=d=>d?new Date(d+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'}):'';
+  const charge=typeof r.deliveryCharge==='number'?(r.deliveryCharge?`delivery ₹${r.deliveryCharge.toLocaleString('en-IN')}`:'free delivery'):'';
+  const pickup=r.pickupDays===0?'picked up today (ordered before 4 PM)':'picked up tomorrow (orders after 4 PM go out the next day)';
+  const arrive=r.mumbai?`delivered within 2 days of pickup — by ${day(r.deliveryByDate)}`:`delivered by about ${day(r.deliveryByDate)}`;
+  return `✓ Delivers to ${r.city}, ${r.state}${charge?` · ${charge}`:''}. Order now: ${pickup}, ${arrive}.`;
+}
+
 function openSidebar(it,pieceEl){
   lastFocus=pieceEl;openPiece=pieceEl;pieceEl.classList.add('open');
+  setProductParam(it.id);
+  // Always open at the top (photo + name first), and hold the vault behind
+  // still while the drawer is open — closeSidebar() releases it.
+  sidebar.scrollTop=0;
+  document.documentElement.classList.add('drawer-open');
   inner.innerHTML=`
     <button class="sidebar-close" id="sbClose" aria-label="Close details">✕</button>
     <div class="detail-stage" id="detailStage"></div>
@@ -1217,17 +1513,6 @@ function openSidebar(it,pieceEl){
     <div class="spec" style="margin-bottom:4px"><div class="k">Size &amp; Fit</div>
       <div class="v" id="fitMatchBody" style="font-size:.82rem;font-weight:400;line-height:1.55;margin-top:6px">Not sure which size to pick? <a href="fit-match.html" style="color:var(--gold-bright);text-decoration:underline">Try Saha Fit Match</a> for a personalised recommendation.</div>
     </div>
-    <div class="spec" style="margin:18px 0 4px"><div class="k">Base Rental Price</div>
-      <div class="v" style="font-size:1.3rem;font-weight:700;color:var(--gold-bright)">₹${it.price.toLocaleString('en-IN')}</div>
-    </div>
-    <div class="tier-table" id="tierTable">
-      <div class="tier-table-head">Rental Pricing Tiers</div>
-      ${PRICING_TIERS.map(t=>`<div class="tier-row" data-label="${t.label}"><span class="tier-days">${t.label}</span><span class="tier-amt">₹${Math.round(it.price*t.mult).toLocaleString('en-IN')}</span></div>`).join('')}
-    </div>
-    <div class="spec" style="margin:18px 0 4px"><div class="k">Refundable Security Deposit</div>
-      <div class="v" style="font-size:1.3rem;font-weight:700;color:var(--cream)">₹${it.securityDeposit.toLocaleString('en-IN')}</div>
-    </div>
-    <p class="deposit-note">The security deposit is fully refundable after the outfit is returned in its original condition.</p>
     <div class="spec" style="margin:18px 0 4px"><div class="k">Delivery PIN Code</div>
       <div style="display:flex;gap:8px;margin-top:8px">
         <input type="text" id="deliveryPinInput" maxlength="6" inputmode="numeric" placeholder="e.g. 411001"
@@ -1242,8 +1527,12 @@ function openSidebar(it,pieceEl){
       <div class="price-row"><span class="k">Rental period</span><span class="v" id="prPeriod">Select dates above</span></div>
       <div class="price-row"><span class="k">Return by</span><span class="v" id="prReturn">—</span></div>
       <div class="price-row"><span class="k">Total days</span><span class="v" id="prDays">—</span></div>
-      <div class="price-row total"><span class="k">Estimated total</span><span class="v" id="prTotal">₹0</span></div>
+      <div class="price-row"><span class="k">Rental price</span><span class="v" id="prRental">—</span></div>
+      <div class="price-row"><span class="k">Delivery</span><span class="v" id="prDelivery">Check PIN above</span></div>
+      <div class="price-row"><span class="k">Security deposit <span style="opacity:.6;font-size:.72rem">(refundable)</span></span><span class="v" id="prDeposit">₹${(it.securityDeposit||0).toLocaleString('en-IN')}</span></div>
+      <div class="price-row total"><span class="k">Total</span><span class="v" id="prTotal">—</span></div>
     </div>
+    <p class="deposit-note" style="margin:10px 0 0">The security deposit is fully refundable after the outfit is returned in its original condition.</p>
     <div class="cta-row">
       <button class="btn btn-ghost ${CartStore.hasItem(it.id)?'on':''}" id="cartBtn" aria-label="Add to cart" aria-pressed="${CartStore.hasItem(it.id)}">
         <span class="material-symbols-outlined" style="font-size:1.15rem;display:block" aria-hidden="true">add_shopping_cart</span>
@@ -1254,7 +1543,7 @@ function openSidebar(it,pieceEl){
     <div id="reviewsSection"></div>`;
   if(window.VaultReact){
     window.VaultReact.mountDetail(document.getElementById('detailStage'),it);
-    window.VaultReact.mountShare(document.getElementById('shareBtnHost'),it);
+    window.VaultReact.mountShare(document.getElementById('shareBtnHost'),it,{beforeShare:requireLogin});
   }
   loadProductReviews(it.id);
   sidebar.classList.add('show');overlay.classList.add('show');
@@ -1268,9 +1557,11 @@ function openSidebar(it,pieceEl){
     cal.setSize(selectedSize);
   }));
   renderFitMatch();
-  // Shows the shopper's saved Fit Match recommendation for THIS product's
-  // sizes (or prompts them to complete it) and pre-selects a size dot when
-  // possible — a nested closure (not a top-level function like
+  // Shows Saha Fit Match for THIS product: the server evaluates every size
+  // against the shopper's saved measurements (GET /api/fit-match/products/:id
+  // — see server/services/fitMatch/) and this only displays the result. It
+  // pre-selects the best size that's actually available, falling back down
+  // the server's ranking. A nested closure (not a top-level function like
   // loadProductReviews) specifically so it can set the outer `selectedSize`
   // the "Add to cart" flow already reads. Same isConnected guard as
   // loadProductReviews below, since the sidebar can be closed/reopened for
@@ -1278,13 +1569,15 @@ function openSidebar(it,pieceEl){
   async function renderFitMatch(){
     const host=document.getElementById('fitMatchBody');
     if(!host)return;
-    const profile=await FitMatchClient.getProfile();
+    if(!FitMatchClient.isLoggedIn())return; // keeps the default "Try Saha Fit Match" prompt
+    const data=await FitMatchClient.evaluate(it.id);
     if(!host.isConnected)return;
-    if(!profile){
-      host.innerHTML=`Complete Fit Match to get your recommended size. <a href="fit-match.html" class="chip" style="display:inline-flex;margin-top:8px;text-decoration:none">Take Fit Match</a>`;
+    if(!data||!data.profile||!data.result){
+      host.innerHTML=`Save your measurements in Fit Match to see how each size of this outfit fits you. <a href="fit-match.html" class="chip" style="display:inline-flex;margin-top:8px;text-decoration:none">Take Fit Match</a>`;
       return;
     }
-    const rec=profile.recommendedSize;
+    const result=data.result;
+    const bySize=new Map(result.sizes.map(s=>[s.size,s]));
     const selectDot=(size)=>{
       const dot=inner.querySelector(`.size-dot[data-size="${size}"]`);
       if(!dot)return false;
@@ -1294,21 +1587,31 @@ function openSidebar(it,pieceEl){
       cal.setSize(size);
       return true;
     };
-    if(it.sizes.includes(rec)){
-      host.innerHTML=`Your Saha Fit Match: Recommended Size - <strong style="color:var(--gold-bright)">${escapeHtml(rec)}</strong>`;
-      selectDot(rec);
-    }else{
-      const order=['XS','S','M','L','XL','XXL'];
-      const idx=order.indexOf(rec);
-      const nearest=order
-        .map((s,i)=>({s,dist:Math.abs(i-idx)}))
-        .filter(x=>x.s!==rec&&it.sizes.includes(x.s))
-        .sort((a,b)=>a.dist-b.dist)[0];
-      host.innerHTML=`
-        Your Saha Fit Match: Recommended Size - <strong>${escapeHtml(rec)}</strong><br>
-        <span style="color:var(--gold-bright)">Your recommended size is currently unavailable.${nearest?` We suggest <strong>${escapeHtml(nearest.s)}</strong> instead.`:''}</span>`;
-      if(nearest)selectDot(nearest.s);
+    const evaluable=result.sizes.filter(s=>s.overall!=='INSUFFICIENT_DATA');
+    if(!evaluable.length){
+      host.innerHTML=`Fit Match details aren't available for this outfit yet. <a href="contact.html" style="color:var(--gold-bright);text-decoration:underline">Ask us</a> about sizing.`;
+      return;
     }
+    const best=result.ranking.find(size=>it.sizes.includes(size))||null;
+    const shown=bySize.get(best||result.recommendedSize)||evaluable[0];
+    const lines=shown.metrics.map(m=>`<li>${escapeHtml(m.message)}</li>`).join('')+`<li>${escapeHtml(shown.length.message)}</li>`;
+    let lead;
+    if(best&&best===result.recommendedSize){
+      lead=`Your Saha Fit Match: Size <strong style="color:var(--gold-bright)">${escapeHtml(best)}</strong> — ${escapeHtml(shown.overallLabel)}`;
+    }else if(best){
+      lead=`Your best-fitting size (${escapeHtml(result.recommendedSize)}) is currently unavailable. Size <strong style="color:var(--gold-bright)">${escapeHtml(best)}</strong> — ${escapeHtml(shown.overallLabel)}`;
+    }else if(result.recommendedSize){
+      lead=`Your best-fitting size (<strong>${escapeHtml(result.recommendedSize)}</strong> — ${escapeHtml(shown.overallLabel)}) is currently unavailable.`;
+    }else{
+      lead=`Size <strong>${escapeHtml(shown.size)}</strong> — ${escapeHtml(shown.overallLabel)}. No size of this outfit is recommended for your measurements.`;
+    }
+    const others=result.sizes.filter(s=>s!==shown).map(s=>`${escapeHtml(s.size)}: ${escapeHtml(s.overallLabel)}`).join(' · ');
+    host.innerHTML=`${lead}
+      <ul style="margin:6px 0 0;padding-left:18px;list-style:disc">${lines}</ul>
+      <p style="margin-top:6px">${escapeHtml(shown.explanation)}</p>
+      ${others?`<p style="margin-top:6px;opacity:.75">Other sizes — ${others}</p>`:''}
+      ${data.profile.needsUpdate?`<p style="margin-top:6px"><a href="fit-match.html" style="color:var(--gold-bright);text-decoration:underline">Add your shoulder height</a> to check this outfit's length.</p>`:''}`;
+    if(best)selectDot(best);
   }
   const cartBtn=document.getElementById('cartBtn');
   const cal=new RentalCalendar(document.getElementById('cal'),it);
@@ -1323,20 +1626,32 @@ function openSidebar(it,pieceEl){
     }
     checkDeliveryBtn.disabled=true;checkDeliveryBtn.textContent='Checking…';
     pinResult.textContent='';
-    const result=await VaultAPI.checkDeliveryBuffer(pin);
+    const result=await checkPinCached(pin);
+    if(!pinInput.isConnected)return; // sidebar closed/reopened while this was in flight
     checkDeliveryBtn.disabled=false;checkDeliveryBtn.textContent='Check';
-    if(!inner.isConnected)return; // sidebar closed/reopened while this was in flight
     if(!result.ok){
       pinResult.textContent=`✕ ${result.error}`;
-      cal.setDeliveryBuffer(null);
+      cal.setDeliveryBuffer(null,null);
       return;
     }
-    pinResult.textContent=`✓ Delivers to ${result.city}, ${result.state} — estimated ${result.minTransitDays}–${result.maxTransitDays} day transit`;
-    cal.setDeliveryBuffer(result.dispatchBufferDays);
+    savePin(pin);
+    pinResult.textContent=deliveryMessage(result);
+    cal.setDeliveryBuffer(result.dispatchBufferDays,typeof result.deliveryCharge==='number'?result.deliveryCharge:null);
   }
   checkDeliveryBtn.addEventListener('click',runDeliveryCheck);
   pinInput.addEventListener('keydown',(e)=>{if(e.key==='Enter'){e.preventDefault();runDeliveryCheck();}});
+  // A PIN this shopper already checked on this device is filled in and
+  // re-checked automatically (results are cached — see checkPinCached).
+  const rememberedPin=savedPin();
+  if(rememberedPin){pinInput.value=rememberedPin;runDeliveryCheck();}
+  // A product offered in just one size needs no size choice: pick it.
+  if(it.sizes.length===1){
+    const only=inner.querySelector(`button.size-dot[data-size="${it.sizes[0]}"]`);
+    if(only)only.click();
+  }
+  cal.updatePrice();
   cartBtn.addEventListener('click',()=>{
+    if(!requireLogin())return;
     const turningOn=!CartStore.hasItem(it.id);
     if(turningOn){
       if(!selectedSize){alert('Please select a size to add this piece to your cart.');return}
@@ -1420,6 +1735,8 @@ class RentalCalendar{
     // with plain date math, per docs/delivery-logistics-feasibility-audit.md
     // Section 15's "don't call Google/ShipPrime per calendar day" rule.
     this.dispatchBufferDays=null;
+    // This PIN's delivery charge once checked (0 = free); null = not checked.
+    this.deliveryCharge=null;
     this.render();
   }
   // Called whenever the shopper picks (or Fit Match auto-picks) a size dot.
@@ -1437,8 +1754,8 @@ class RentalCalendar{
   // (see openSidebar's checkDeliveryBtn handler). A changed buffer can
   // invalidate a previously picked start date (it might now be too soon to
   // dispatch), so the selection is cleared, same as a size change.
-  setDeliveryBuffer(days){
-    this.dispatchBufferDays=days;this.start=null;this.end=null;
+  setDeliveryBuffer(days,deliveryCharge){
+    this.dispatchBufferDays=days;this.deliveryCharge=deliveryCharge;this.start=null;this.end=null;
     this.render();
     this.updatePrice();
   }
@@ -1511,20 +1828,37 @@ class RentalCalendar{
     this.note(msg);
     this.updatePrice();
   }
+  // The drawer's price card: rental price for the chosen days (admin tiers),
+  // this PIN's delivery charge, the refundable deposit, and their total —
+  // the same parts the cart and checkout charge. Display-only; the server
+  // re-prices everything itself.
   updatePrice(){
     const rentBtn=document.getElementById('rentBtn');
-    if(!(this.start&&this.end)){rentBtn.disabled=true;return}
+    const set=(id,text)=>{const el=document.getElementById(id);if(el)el.textContent=text};
+    const rs=n=>`₹${Math.round(n).toLocaleString('en-IN')}`;
+    const guest=!isLoggedIn();
+    // Signed-out shoppers can always tap Rent Now — it takes them to log in.
+    if(guest){rentBtn.disabled=false;rentBtn.onclick=()=>requireLogin();}
+    const deposit=this.item.securityDeposit||0;
+    const delivery=this.deliveryCharge;
+    set('prDelivery',delivery==null?'Check PIN above':delivery?rs(delivery):'Free');
+    if(!(this.start&&this.end)){
+      if(!guest)rentBtn.disabled=true;
+      set('prPeriod','Select dates above');set('prReturn','—');set('prDays','—');set('prRental','—');set('prTotal','—');
+      return;
+    }
     const s=new Date(this.start),e=new Date(this.end);
     const daysN=Math.round((this.end-this.start)/864e5)+1;
     const fmt=d=>d.toLocaleDateString('en-IN',{day:'numeric',month:'short'});
-    document.getElementById('prPeriod').textContent=`${fmt(s)} → ${fmt(e)}`;
-    document.getElementById('prReturn').textContent=e.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
-    document.getElementById('prDays').textContent=`${daysN} day${daysN>1?'s':''}`;
+    set('prPeriod',`${fmt(s)} → ${fmt(e)}`);
+    set('prReturn',e.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}));
+    set('prDays',`${daysN} day${daysN>1?'s':''}`);
     const tier=tierForDays(daysN);
-    const total=Math.round(this.item.price*tier.mult);
-    document.getElementById('prTotal').textContent=`₹${total.toLocaleString('en-IN')}`;
-    const tierTable=document.getElementById('tierTable');
-    if(tierTable)tierTable.querySelectorAll('.tier-row').forEach(r=>r.classList.toggle('active',r.dataset.label===tier.label));
+    const rental=Math.round(this.item.price*tier.mult);
+    const total=rental+(delivery||0)+deposit;
+    set('prRental',rs(rental));
+    set('prTotal',rs(total));
+    if(guest)return;
     rentBtn.disabled=false;
     rentBtn.onclick=()=>{
       if(!this.size){alert('Please select a size to continue.');return}
@@ -1596,8 +1930,28 @@ const VaultAPI={
 
 /* ---------- initial load ----------
    Fetches the real catalog from MongoDB, renders the rods, populates the
-   category filter chips, then (if the admin's "View" action linked here
-   with ?product=<id>) opens that product's sidebar automatically. */
+   category filter chips, then (if a shared link or the admin's "View"
+   action linked here with ?product=<id>) opens that product's sidebar
+   automatically. */
+
+// Resolves with the rendered .piece for this id, or null after timeoutMs.
+// The rods are React roots (window.VaultReact.mountRack), and React 18's
+// createRoot().render() commits asynchronously — so right after
+// renderVault() returns, the .piece buttons usually aren't in the DOM yet.
+function waitForPiece(id, timeoutMs) {
+  const selector = `.piece[data-id="${CSS.escape(id)}"]`;
+  const found = vault.querySelector(selector);
+  if (found) return Promise.resolve(found);
+  return new Promise((resolve) => {
+    const observer = new MutationObserver(() => {
+      const el = vault.querySelector(selector);
+      if (el) { clearTimeout(timer); observer.disconnect(); resolve(el); }
+    });
+    const timer = setTimeout(() => { observer.disconnect(); resolve(null); }, timeoutMs);
+    observer.observe(vault, { childList: true, subtree: true });
+  });
+}
+
 (async function bootstrap(){
   await loadCatalog();
   renderVault();
@@ -1606,8 +1960,16 @@ const VaultAPI={
   const requestedId = new URLSearchParams(location.search).get('product');
   if (requestedId) {
     const item = ITEMS.find((x) => x.id === requestedId);
-    const pieceEl = vault.querySelector(`.piece[data-id="${CSS.escape(requestedId)}"]`);
-    if (item && pieceEl) openSidebar(item, pieceEl);
+    const pieceEl = item ? await waitForPiece(requestedId, 5000) : null;
+    // A product that's gone/hidden (or a mistyped id) just leaves the
+    // normal vault showing, with the stale ?product= dropped from the URL.
+    // The sidebar check skips the auto-open if the visitor already opened
+    // something themselves while the rack was still rendering.
+    if (item && pieceEl) {
+      if (!sidebar.classList.contains('show')) openSidebar(item, pieceEl);
+    } else {
+      setProductParam(null);
+    }
   }
 })();
 </script>

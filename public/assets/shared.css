@@ -18,7 +18,13 @@
 .font-aptos { font-family: 'Hanken Grotesk', sans-serif; }
 
 /* ===== Logo ===== */
-.logo-icon-container { width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; }
+.logo-icon-container { width: 72px; height: 72px; display: flex; align-items: center; justify-content: center; }
+/* The emblem fills only ~64% of logo.png (transparent margin), so the header
+   logo is scaled up inside its box to read larger without a taller header. */
+header .logo-icon-img { transform: scale(1.35); }
+/* Below the desktop nav breakpoint the header is a single short row (the
+   logo is absolutely centred in it), so the emblem box is smaller there. */
+@media (max-width: 1023px) { header .logo-icon-container { width: 52px; height: 52px; } }
 .logo-icon-img { width: 100%; height: 100%; object-fit: contain; }
 
 /* ===== General reveal-on-scroll ===== */

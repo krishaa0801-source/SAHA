@@ -23,6 +23,9 @@ const reviewRoutes = require('./server/routes/reviews');
 const locationRoutes = require('./server/routes/location');
 const categoryRoutes = require('./server/routes/categories');
 const fitMatchRoutes = require('./server/routes/fitMatch');
+const pricingRoutes = require('./server/routes/pricing');
+const contactRoutes = require('./server/routes/contact');
+const { refreshPricingConfig } = require('./server/services/pricingConfig');
 const adminRoutes = require('./server/routes/admin');
 const requireAuth = require('./server/middleware/requireAuth');
 const requireAdmin = require('./server/middleware/requireAdmin');
@@ -143,6 +146,8 @@ app.use('/api/reviews', reviewRoutes);
 app.use('/api/location', locationRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/fit-match', fitMatchRoutes);
+app.use('/api/pricing', pricingRoutes);
+app.use('/api/contact', contactRoutes);
 app.use('/api/admin', requireAuth, requireAdmin, adminRoutes);
 
 // Cache-Control for static files. HTML entry points always revalidate (an
@@ -165,6 +170,21 @@ function noCacheForHtml(res, filePath) {
 // source — was downloadable).
 app.use(express.static(PUBLIC_DIR, { maxAge: '1h', setHeaders: noCacheForHtml }));
 
+// Clean URL for the Style Vault — shared product links are
+// /vault?product=<id> (vault-react/src/ShareButton.jsx). It's the same
+// vault.html file, so every existing /vault.html link keeps working via
+// express.static above. Non-strict routing also matches /vault/, where the
+// page's relative asset paths (assets/..., vault-react.bundle.js) would
+// resolve under /vault/ — so that is redirected to the canonical URL,
+// query string intact.
+app.get('/vault', (req, res) => {
+  if (req.path !== '/vault') {
+    return res.redirect(301, '/vault' + req.url.slice(req.path.length));
+  }
+  res.setHeader('Cache-Control', 'no-cache');
+  res.sendFile(path.join(PUBLIC_DIR, 'vault.html'));
+});
+
 // React (Vite) app: serves the built JS/CSS bundle for the
 // /login, /signup, /account, and /cart pages under its own /auth prefix so
 // it never collides with the existing /assets static folder.
@@ -181,6 +201,9 @@ app.use((req, res) => {
 async function start() {
   validateEnv();
   await connectDB();
+  // Admin pricing tiers/delivery groups — loaded up front so the very
+  // first priced request already uses them (they also refresh on demand).
+  await refreshPricingConfig({ force: true });
   app.listen(PORT, () => {
     logger.info('=========================================');
     logger.info(`Server running at http://localhost:${PORT}`);

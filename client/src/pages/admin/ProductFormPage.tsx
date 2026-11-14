@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   AdminApiError,
+  EMPTY_FIT_PROFILE,
   GalleryEntry,
   ProductFormFields,
   createProduct,
@@ -12,6 +13,7 @@ import { Category, fetchCategories } from '../../lib/admin/categories';
 import HangerImageUploader from '../../components/admin/HangerImageUploader';
 import GalleryUploader from '../../components/admin/GalleryUploader';
 import SizeQuantityEditor from '../../components/admin/SizeQuantityEditor';
+import FitProfileEditor, { validateFitProfile } from '../../components/admin/FitProfileEditor';
 import { useToast } from '../../components/admin/ToastProvider';
 
 const EMPTY_FIELDS: ProductFormFields = {
@@ -20,10 +22,13 @@ const EMPTY_FIELDS: ProductFormFields = {
   rods: [],
   brand: '',
   description: '',
+  color: '',
+  material: '',
   price: 0,
   securityDeposit: 0,
   status: 'available',
   sizes: [],
+  fitProfile: EMPTY_FIT_PROFILE,
 };
 
 export default function ProductFormPage() {
@@ -69,10 +74,13 @@ export default function ProductFormPage() {
           rods: product.rods?.length ? product.rods : [product.category],
           brand: product.brand,
           description: product.description,
+          color: product.color || '',
+          material: product.material || '',
           price: product.price,
           securityDeposit: product.securityDeposit,
           status: product.status,
           sizes: product.sizes,
+          fitProfile: product.fitProfile ?? EMPTY_FIT_PROFILE,
         });
         setPriceInput(String(product.price));
         setDepositInput(String(product.securityDeposit));
@@ -100,6 +108,8 @@ export default function ProductFormPage() {
     if (!fields.sizes.some((s) => s.quantity > 0)) next.sizes = 'Add at least one size with a stock quantity greater than 0.';
     if (!hangerFile && !hangerExistingUrl) next.image = 'A hanger image is required.';
     if (!galleryEntries.length) next.galleryImages = 'At least one product gallery image is required.';
+    const fitError = validateFitProfile(fields.fitProfile, fields.sizes);
+    if (fitError) next.fitProfile = fitError;
     return next;
   }
 
@@ -208,7 +218,7 @@ export default function ProductFormPage() {
               />
               {errors.price && <p className="field-error">{errors.price}</p>}
               <p className="admin-hint">
-                One-time flat fee. Tiers: 1–2 days = base price · 3–7 days = ×1.3 · 8+ days = ×1.5.
+                One-time flat fee, multiplied by the rental-length tiers set in Pricing &amp; Delivery.
               </p>
             </div>
             <div>
@@ -249,6 +259,29 @@ export default function ProductFormPage() {
               onChange={(e) => setFields({ ...fields, description: e.target.value })}
             />
           </div>
+          <div className="admin-form-grid mt-4">
+            <div>
+              <label className="field-label">Color</label>
+              <input
+                className="field-input"
+                maxLength={60}
+                placeholder="e.g. Black, Emerald green"
+                value={fields.color}
+                onChange={(e) => setFields({ ...fields, color: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="field-label">Material</label>
+              <input
+                className="field-input"
+                maxLength={60}
+                placeholder="e.g. Satin, Georgette"
+                value={fields.material}
+                onChange={(e) => setFields({ ...fields, material: e.target.value })}
+              />
+            </div>
+          </div>
+          <p className="admin-hint">Optional — customers can find this outfit by searching its color or material in the Style Vault.</p>
         </section>
 
         <section className="card">
@@ -300,6 +333,17 @@ export default function ProductFormPage() {
         <section className="card">
           <h2 className="admin-section-title">Sizes</h2>
           <SizeQuantityEditor value={fields.sizes} onChange={(sizes) => setFields({ ...fields, sizes })} error={errors.sizes} />
+        </section>
+
+        <section className="card">
+          <h2 className="admin-section-title">Saha Fit Match</h2>
+          <FitProfileEditor
+            fitProfile={fields.fitProfile}
+            sizes={fields.sizes}
+            onFitProfileChange={(fitProfile) => setFields((f) => ({ ...f, fitProfile }))}
+            onSizesChange={(sizes) => setFields((f) => ({ ...f, sizes }))}
+            error={errors.fitProfile}
+          />
         </section>
 
         <section className="card">

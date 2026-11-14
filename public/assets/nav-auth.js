@@ -53,11 +53,15 @@
 // per-account DB cart (server/routes/cart.js) once signed in, so this
 // always matches what the Cart page itself would show.
 (function () {
-  const badge = document.getElementById('cartCount');
-  if (!badge) return;
+  // The desktop nav badge (#cartCount) and the mobile header's cart icon
+  // badge ([data-cart-count]) always show the same number.
+  const badges = document.querySelectorAll('#cartCount, [data-cart-count]');
+  if (!badges.length) return;
   function setBadge(n) {
-    badge.textContent = n;
-    badge.classList.toggle('show', n > 0);
+    badges.forEach(function (badge) {
+      badge.textContent = n;
+      badge.classList.toggle('show', n > 0);
+    });
   }
   function guestCount() {
     try {

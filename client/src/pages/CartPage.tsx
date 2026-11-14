@@ -269,7 +269,7 @@ export default function CartPage() {
       {cart && cart.items.length > 0 && (
         <div className="mobile-checkout-bar lg:hidden">
           <div>
-            <span className="mcb-label">Estimated Total</span>
+            <span className="mcb-label">Total</span>
             <span className="mcb-total">{fmtRs(cart.totals.total)}</span>
           </div>
           <button className="checkout-btn" onClick={handleCheckout} disabled={checkingOut || openingCheckout}>

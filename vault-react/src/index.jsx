@@ -27,10 +27,12 @@ function mountDetail(container, item) {
 }
 
 let shareRoot = null;
-function mountShare(container, item) {
+// options.beforeShare: optional () => boolean; returning false cancels the
+// share (see ShareButton).
+function mountShare(container, item, options = {}) {
   if (shareRoot) shareRoot.unmount();
   shareRoot = createRoot(container);
-  shareRoot.render(<ShareButton product={item} />);
+  shareRoot.render(<ShareButton product={item} beforeShare={options.beforeShare} />);
 }
 
 window.VaultReact = { mountRack, mountDetail, mountShare };

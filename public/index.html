@@ -151,17 +151,17 @@
 <body class="bg-deep-aubergine text-on-surface font-aptos overflow-x-hidden">
 
 <!-- Header -->
-<header class="fixed top-0 left-0 right-0 z-[60] backdrop-blur-md border-b flex justify-between items-center w-full px-6 md:px-12 py-2 min-h-[72px]" style="background: rgba(61,26,56,0.92); border-color: rgba(201,163,107,0.2);">
+<header class="fixed top-0 left-0 right-0 z-[60] backdrop-blur-md border-b flex justify-between items-center w-full px-6 md:px-12 py-1 min-h-[72px]" style="background: rgba(61,26,56,0.92); border-color: rgba(201,163,107,0.2);">
   <!-- Spacer for mobile layout balance -->
-  <div class="w-8 lg:hidden"></div>
+  <a href="/cart" class="w-8 lg:hidden relative flex items-center justify-center" style="color:#C9A36B;" aria-label="My Cart"><span class="material-symbols-outlined text-3xl">shopping_bag</span><span class="nav-badge" data-cart-count></span></a>
 
   <!-- Centered Logo on Mobile -->
-  <div class="h-16 flex items-center gap-3 absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0">
+  <div class="inset-y-0 lg:h-[72px] flex items-center gap-3 absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0">
     <a href="index.html" class="flex items-center gap-3">
       <div class="logo-icon-container">
         <img alt="Saha's Icon" class="logo-icon-img" src="assets/logo.png" onerror="this.style.display='none'"/>
       </div>
-      <span class="font-['Playfair_Display'] text-2xl tracking-wide hidden sm:block" style="color:#C9A36B;">Saha's</span>
+      <span class="font-['Playfair_Display'] text-2xl sm:text-3xl tracking-wide block whitespace-nowrap" style="color:#C9A36B;">Saha's</span>
     </a>
   </div>
   <!-- Desktop Nav -->
@@ -297,7 +297,7 @@
   <section id="how-it-works" class="py-20 md:py-28 max-w-7xl mx-auto px-6 md:px-12">
     <div class="text-center mb-16 reveal">
       <span class="text-secondary font-bold text-xs uppercase tracking-[0.3em] font-aptos">The Cycle</span>
-      <h2 class="font-['Playfair_Display'] text-3xl md:text-5xl mt-3 text-primary">Borrow, glow, return, repeat</h2>
+      <h2 class="font-['Playfair_Display'] text-3xl md:text-5xl mt-3 text-secondary-fixed-dim">Borrow, glow, return, repeat</h2>
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-8 relative">

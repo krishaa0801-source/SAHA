@@ -15,21 +15,70 @@
 // lineSecurityDeposit) so a refund/forfeit later never has to guess which
 // part of a line's total was which.
 
-const DELIVERY_CHARGE = 99; // flat per order when the cart isn't empty — was called "platform fee" client-side before this redesign; same amount, clearer name.
 const TAX_RATE = 0; // e.g. 0.05 for 5% GST — ask the business before enabling.
 
-// Fixed-tier rental pricing. This replaced the old "price per day ×
-// number of days" model — a rental is now a ONE-TIME flat fee for the
-// whole date range, chosen by which bucket the day count falls in. Order
-// matters: the first tier whose range contains `days` wins.
-const RENTAL_PRICING_TIERS = [
-  { min: 1, max: 2, multiplier: 1, label: '1–2 Days' },
-  { min: 3, max: 7, multiplier: 1.3, label: '3–7 Days' },
-  { min: 8, max: Infinity, multiplier: 1.5, label: '8+ Days' },
+// Tiered rental pricing. This replaced the old "price per day × number of
+// days" model — a rental is a ONE-TIME flat fee for the whole date range,
+// chosen by which bucket the day count falls in. The buckets are admin-
+// editable (Admin > Pricing & Delivery, models/PricingSettings.js) and
+// pushed in here by services/pricingConfig.js via setRentalTiers(); until
+// then — and in tests — they're the original fixed tiers below.
+//
+// Tiers are given as starting days ([{fromDay, multiplier}]); each one
+// runs to the day before the next starts and the last is open-ended, so
+// the ranges can never overlap or leave a gap.
+function tierLabel(min, max) {
+  if (max === Infinity) return `${min}+ Days`;
+  if (min === max) return `${min} Day${min === 1 ? '' : 's'}`;
+  return `${min}–${max} Days`;
+}
+
+function buildTiers(starts) {
+  const sorted = [...starts].sort((a, b) => a.fromDay - b.fromDay);
+  return sorted.map((t, i) => {
+    const min = t.fromDay;
+    const max = i + 1 < sorted.length ? sorted[i + 1].fromDay - 1 : Infinity;
+    return { min, max, multiplier: t.multiplier, label: tierLabel(min, max) };
+  });
+}
+
+const DEFAULT_TIER_STARTS = [
+  { fromDay: 1, multiplier: 1 },
+  { fromDay: 3, multiplier: 1.3 },
+  { fromDay: 8, multiplier: 1.5 },
 ];
 
+let rentalTiers = buildTiers(DEFAULT_TIER_STARTS);
+
+function setRentalTiers(starts) {
+  rentalTiers = buildTiers(starts);
+}
+
+function getRentalTiers() {
+  return rentalTiers;
+}
+
+// Order matters: the first tier whose range contains `days` wins.
 function getPricingTier(days) {
-  return RENTAL_PRICING_TIERS.find((t) => days >= t.min && days <= t.max) || RENTAL_PRICING_TIERS[RENTAL_PRICING_TIERS.length - 1];
+  return rentalTiers.find((t) => days >= t.min && days <= t.max) || rentalTiers[rentalTiers.length - 1];
+}
+
+// Delivery is free unless the PIN falls in an admin-defined delivery
+// group (Admin > Pricing & Delivery). A group's pincodes are exact 6-digit
+// PINs or prefixes ending in "*"; the first matching group wins. Pure —
+// the groups are passed in, so this never touches the database itself.
+function pinMatches(pattern, pin) {
+  const p = String(pattern || '').trim();
+  if (!p) return false;
+  if (p.endsWith('*')) return pin.startsWith(p.slice(0, -1));
+  return p === pin;
+}
+
+function deliveryChargeForPin(pin, groups) {
+  const cleanPin = String(pin || '').trim();
+  if (!/^[1-9]\d{5}$/.test(cleanPin)) return 0;
+  const group = (groups || []).find((g) => (g.pincodes || []).some((p) => pinMatches(p, cleanPin)));
+  return group ? Math.max(0, Number(group.charge) || 0) : 0;
 }
 
 // THE one place the app turns a product's base price + a day count into
@@ -127,8 +176,9 @@ function priceLine({ product, size, qty, from, to }) {
 // `total` is the exact amount charged via Razorpay. `coupon` must already
 // be a *validated* Coupon document (or null) — see services/couponService.js
 // findValidCoupon(); this function never looks anything up itself, it only
-// applies a discount it's handed.
-function calculateTotals(lines, coupon) {
+// applies a discount it's handed. `deliveryCharge` is the order's charge
+// for its delivery PIN (deliveryChargeForPin) — 0 means free delivery.
+function calculateTotals(lines, coupon, deliveryChargeForOrder = 0) {
   let subtotal = 0;
   let rentalCharges = 0;
   let securityDeposit = 0;
@@ -138,7 +188,7 @@ function calculateTotals(lines, coupon) {
     securityDeposit += l.lineSecurityDeposit;
   });
 
-  const deliveryCharge = lines.length ? DELIVERY_CHARGE : 0;
+  const deliveryCharge = lines.length ? Math.max(0, Number(deliveryChargeForOrder) || 0) : 0;
   // `base` — what coupons discount and what tax is computed on — is
   // rental-only, same as before security deposits existed. Deposit is
   // added to `total` afterward, untouched by either.
@@ -153,10 +203,13 @@ function calculateTotals(lines, coupon) {
 }
 
 module.exports = {
-  DELIVERY_CHARGE,
   TAX_RATE,
-  RENTAL_PRICING_TIERS,
+  DEFAULT_TIER_STARTS,
+  buildTiers,
+  setRentalTiers,
+  getRentalTiers,
   getPricingTier,
+  deliveryChargeForPin,
   calculateRentalPrice,
   diffDays,
   priceLine,

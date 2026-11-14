@@ -5,7 +5,37 @@
 // server reads that shape).
 export type ProductStatus = 'available' | 'rented' | 'hidden';
 
-export type SizeRow = { size: string; quantity: number };
+// Saha Fit Match data for one size, in INCHES — body ranges the size
+// accommodates plus its shoulder-to-hem length. Values are kept as typed
+// (number or string) and validated on the server; blank = null = not set.
+export type SizeFit = {
+  bustMin: number | string | null;
+  bustMax: number | string | null;
+  waistMin: number | string | null;
+  waistMax: number | string | null;
+  hipMin: number | string | null;
+  hipMax: number | string | null;
+  length: number | string | null;
+};
+
+export type SizeRow = { size: string; quantity: number; fit?: SizeFit | null };
+
+export type StretchLevel = 'NONE' | 'LOW' | 'MEDIUM' | 'HIGH';
+export type FitType = 'BODYCON' | 'FITTED' | 'REGULAR' | 'RELAXED' | 'OVERSIZED';
+export type LengthType = 'MINI' | 'ABOVE_KNEE' | 'KNEE' | 'MIDI' | 'MAXI' | 'FLOOR';
+
+// Garment-level Fit Match characteristics (BRD v1.0 §4.2).
+export type FitProfile = {
+  stretchLevel: StretchLevel | null;
+  fitType: FitType | null;
+  lengthType: LengthType | null;
+};
+
+export const EMPTY_FIT_PROFILE: FitProfile = { stretchLevel: null, fitType: null, lengthType: null };
+
+// What's still missing before Fit Match can fully assess the product —
+// see server/services/fitMatch/garmentInput.js fitProfileStatus.
+export type FitStatus = { bodyComplete: boolean; lengthComplete: boolean; missing: string[] };
 
 export type GalleryImage = { url: string; thumbnailUrl: string };
 
@@ -15,6 +45,8 @@ export type AdminProduct = {
   category: string;
   brand: string;
   description: string;
+  color: string;
+  material: string;
   price: number;
   // Refundable, entirely separate from `price` — see server/services/pricing.js.
   securityDeposit: number;
@@ -28,6 +60,8 @@ export type AdminProduct = {
   // Every rod this one garment hangs on, primary first. One product record,
   // many rods — see server/models/RodAssignment.js.
   rods: string[];
+  fitProfile: FitProfile;
+  fitStatus: FitStatus;
   createdAt: string;
   updatedAt: string;
 };
@@ -69,10 +103,13 @@ export type ProductFormFields = {
   rods: string[];
   brand: string;
   description: string;
+  color: string;
+  material: string;
   price: number;
   securityDeposit: number;
   status: ProductStatus;
   sizes: SizeRow[];
+  fitProfile: FitProfile;
 };
 
 export type GalleryEntry = { type: 'existing'; url: string; thumbnailUrl: string } | { type: 'new'; file: File };
@@ -133,10 +170,13 @@ function buildProductFormData(fields: ProductFormFields, hangerFile: File | null
   fd.append('rods', JSON.stringify(fields.rods));
   fd.append('brand', fields.brand);
   fd.append('description', fields.description);
+  fd.append('color', fields.color);
+  fd.append('material', fields.material);
   fd.append('price', String(fields.price));
   fd.append('securityDeposit', String(fields.securityDeposit));
   fd.append('status', fields.status);
   fd.append('sizes', JSON.stringify(fields.sizes));
+  fd.append('fitProfile', JSON.stringify(fields.fitProfile));
 
   if (hangerFile) fd.append('hangerImage', hangerFile);
 

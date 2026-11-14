@@ -15,7 +15,9 @@
     "seed:categories": "node scripts/seedCategories.js",
     "migrate:rod-positions": "node scripts/backfillRodPositions.js",
     "migrate:rod-assignments": "node scripts/migrateRodAssignments.js",
-    "migrate:inventory-units": "node scripts/migrateProductsToInventoryUnits.js"
+    "migrate:inventory-units": "node scripts/migrateProductsToInventoryUnits.js",
+    "test": "node --test tests/fitMatch/*.test.js tests/pricing/*.test.js",
+    "test:integration": "FITMATCH_INTEGRATION=1 node --test tests/fitMatch/*.test.js"
   },
   "dependencies": {
     "@tailwindcss/container-queries": "^0.1.1",
@@ -34,8 +36,9 @@
     "express-session": "^1.18.1",
     "express-validator": "^7.2.1",
     "helmet": "^7.1.0",
-    "mongoose": "^8.6.3",
-    "multer": "^2.4.0",
+    "mongoose": "^8.24.7",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.3.1",
     "postcss": "^8.5.25",
     "razorpay": "^2.9.8",
     "react": "^18.3.1",

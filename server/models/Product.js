@@ -2,6 +2,26 @@ const mongoose = require('mongoose');
 
 const SIZE_ENUM = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 
+// Saha Fit Match data for ONE size, all in INCHES (validated in
+// server/services/fitMatch/garmentInput.js). Ranges are the BODY
+// measurements the size accommodates — for stretch garments, the stretched
+// range (BRD: "Bust 32–36"). `length` is the garment's shoulder-to-hem
+// length. Every field is optional and null by default: products that
+// predate Fit Match simply have no fit data and get "insufficient data"
+// rather than an invented recommendation.
+const sizeFitSchema = new mongoose.Schema(
+  {
+    bustMin: { type: Number, default: null, min: 0 },
+    bustMax: { type: Number, default: null, min: 0 },
+    waistMin: { type: Number, default: null, min: 0 },
+    waistMax: { type: Number, default: null, min: 0 },
+    hipMin: { type: Number, default: null, min: 0 },
+    hipMax: { type: Number, default: null, min: 0 },
+    length: { type: Number, default: null, min: 0 },
+  },
+  { _id: false }
+);
+
 // One row per size the product is offered in. `quantity` is display-only
 // (shown in the admin UI and product sidebar) — it does NOT feed the
 // booking engine. Availability is still governed entirely by
@@ -13,6 +33,17 @@ const sizeSchema = new mongoose.Schema(
   {
     size: { type: String, enum: SIZE_ENUM, required: true },
     quantity: { type: Number, min: 0, default: 0 },
+    fit: { type: sizeFitSchema, default: undefined },
+  },
+  { _id: false }
+);
+
+// Garment-level Fit Match characteristics (BRD v1.0 §4.2).
+const fitProfileSchema = new mongoose.Schema(
+  {
+    stretchLevel: { type: String, enum: ['NONE', 'LOW', 'MEDIUM', 'HIGH', null], default: null },
+    fitType: { type: String, enum: ['BODYCON', 'FITTED', 'REGULAR', 'RELAXED', 'OVERSIZED', null], default: null },
+    lengthType: { type: String, enum: ['MINI', 'ABOVE_KNEE', 'KNEE', 'MIDI', 'MAXI', 'FLOOR', null], default: null },
   },
   { _id: false }
 );
@@ -51,6 +82,12 @@ const productSchema = new mongoose.Schema(
     category: { type: String, required: true }, // Category.slug
     brand: { type: String, default: '', trim: true },
     description: { type: String, default: '', trim: true },
+    // Optional free-text search attributes (Style Vault search matches
+    // them alongside name/brand/description and the Fit Match length).
+    // Empty for products that predate them — nothing reads them as
+    // required.
+    color: { type: String, default: '', trim: true, maxlength: 60 },
+    material: { type: String, default: '', trim: true, maxlength: 60 },
     // Base Rental Price — a flat one-time fee, not a daily rate. The
     // actual charge for a given rental is this × a tier multiplier from
     // services/pricing.js (1x for 1-2 days, 1.3x for 3-7, 1.5x for 8+),
@@ -80,6 +117,8 @@ const productSchema = new mongoose.Schema(
     // the vault showed before rod positions existed — so an un-backfilled
     // rod looks unchanged until something numbers it.
     rodPosition: { type: Number, default: null, min: 1 },
+    // Saha Fit Match — see fitProfileSchema / sizeFitSchema above.
+    fitProfile: { type: fitProfileSchema, default: undefined },
   },
   { timestamps: true }
 );

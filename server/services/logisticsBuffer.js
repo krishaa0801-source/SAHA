@@ -11,7 +11,9 @@
 //       estimate + the real source of truth for serviceability.
 //       A successful Geoapify lookup does NOT mean ShipPrime can ship
 //       there — ShipPrime's answer always wins on serviceability.
-//     → + admin-configured prep time (ShippingSettings)
+//     → + courier pickup day (same day before 4 PM IST, else next day)
+//       — and Mumbai PINs use a fixed 2-day delivery instead of the
+//       ShipPrime transit estimate
 //     = dispatch buffer, in days
 //
 // The RETURN side deliberately has no date-based buffer here — see the
@@ -24,9 +26,37 @@
 // compute one from anyway (confirmed against their real docs).
 const { lookupPin } = require('./geocoding');
 const { getDeliveryEstimate } = require('./shipprime');
-const ShippingSettings = require('../models/ShippingSettings');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+// Courier pickup rule (business policy): an order placed before 4 PM
+// India time is picked up the same day; from 4 PM on, the next day. This
+// replaced the flat admin prep-days figure as the "time to hand the parcel
+// to the courier" part of the buffer.
+const PICKUP_CUTOFF_HOUR_IST = 16;
+// Anywhere in Mumbai is delivered within 2 days of pickup.
+const MUMBAI_DELIVERY_DAYS = 2;
+
+function istParts(now) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23',
+  }).formatToParts(now);
+  const get = (type) => parts.find((p) => p.type === type).value;
+  return { date: `${get('year')}-${get('month')}-${get('day')}`, hour: Number(get('hour')) };
+}
+
+// 0 = picked up today, 1 = tomorrow — per PICKUP_CUTOFF_HOUR_IST.
+function pickupDayOffset(now = new Date()) {
+  return istParts(now).hour < PICKUP_CUTOFF_HOUR_IST ? 0 : 1;
+}
+
+// Mumbai city + suburbs are PIN 400001–400104; Geoapify's city name is the
+// other signal (it reports "Mumbai" for those areas). Thane (4006xx) and
+// Navi Mumbai (4007xx) are separate cities and keep the courier estimate.
+function isMumbai(pin, city) {
+  const n = Number(pin);
+  return (n >= 400001 && n <= 400104) || /^mumbai\b/i.test(String(city || '').trim());
+}
 
 function addDaysToDateString(dateStr, days) {
   if (!DATE_RE.test(dateStr)) return null;
@@ -44,7 +74,7 @@ function addDaysToDateString(dateStr, days) {
 //   { ok: false, reason: 'location-check-unavailable' }   — Geoapify itself failed
 //   { ok: false, reason: 'not-serviceable', city, state } — ShipPrime: zone came back empty
 //   { ok: false, reason: 'estimate-unavailable' }         — ShipPrime itself failed
-async function resolveDeliveryBuffer({ customerPin }) {
+async function resolveDeliveryBuffer({ customerPin, now = new Date() }) {
   const originPin = process.env.SHIPPRIME_ORIGIN_PIN;
   if (!originPin) {
     return { ok: false, reason: 'origin-not-configured' };
@@ -66,24 +96,30 @@ async function resolveDeliveryBuffer({ customerPin }) {
     return { ok: false, reason: 'not-serviceable', city: location.city, state: location.state };
   }
 
-  const settings = await ShippingSettings.getSettings();
-  const prepDays = settings.defaultPrepDays;
-
-  // Conservative on purpose: block on maxDays (ShipPrime's 90th-
-  // percentile figure), not minDays. Under-blocking risks a garment
-  // arriving late for a date already promised to a customer; over-
-  // blocking by a day or two in the rare fast case is the safer failure.
-  const dispatchBufferDays = prepDays + estimate.maxDays;
+  const pickupDays = pickupDayOffset(now);
+  const mumbai = isMumbai(customerPin, location.city);
+  // Mumbai: a fixed 2 days from pickup. Elsewhere, conservative on
+  // purpose: block on maxDays (ShipPrime's 90th-percentile figure), not
+  // minDays. Under-blocking risks a garment arriving late for a date
+  // already promised to a customer; over-blocking by a day or two in the
+  // rare fast case is the safer failure.
+  const minTransitDays = mumbai ? MUMBAI_DELIVERY_DAYS : estimate.minDays;
+  const maxTransitDays = mumbai ? MUMBAI_DELIVERY_DAYS : estimate.maxDays;
+  const dispatchBufferDays = pickupDays + maxTransitDays;
+  const today = istParts(now).date;
 
   return {
     ok: true,
     city: location.city,
     state: location.state,
-    prepDays,
-    minTransitDays: estimate.minDays,
-    maxTransitDays: estimate.maxDays,
+    mumbai,
+    pickupDays,
+    pickupDate: addDaysToDateString(today, pickupDays),
+    deliveryByDate: addDaysToDateString(today, dispatchBufferDays),
+    minTransitDays,
+    maxTransitDays,
     dispatchBufferDays,
-    basedOn: estimate.basedOn,
+    basedOn: mumbai ? 'mumbai-rule' : estimate.basedOn,
   };
 }
 
@@ -104,4 +140,4 @@ function logisticsWindow({ rentalFrom, rentalTo, dispatchBufferDays }) {
   };
 }
 
-module.exports = { resolveDeliveryBuffer, earliestStartDate, logisticsWindow, addDaysToDateString };
+module.exports = { resolveDeliveryBuffer, earliestStartDate, logisticsWindow, addDaysToDateString, pickupDayOffset, isMumbai };

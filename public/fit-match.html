@@ -84,17 +84,17 @@
 <body class="bg-surface text-on-surface font-aptos overflow-x-hidden min-h-screen flex flex-col">
 
 <!-- Header -->
-<header class="fixed top-0 left-0 right-0 z-[60] backdrop-blur-md border-b flex justify-between items-center w-full px-6 md:px-12 py-2" style="background: rgba(61,26,56,0.92); border-color: rgba(201,163,107,0.2);">
+<header class="fixed top-0 left-0 right-0 z-[60] backdrop-blur-md border-b flex justify-between items-center w-full px-6 md:px-12 py-1" style="background: rgba(61,26,56,0.92); border-color: rgba(201,163,107,0.2);">
   <!-- Spacer for mobile layout balance -->
-  <div class="w-8 lg:hidden"></div>
+  <a href="/cart" class="w-8 lg:hidden relative flex items-center justify-center" style="color:#C9A36B;" aria-label="My Cart"><span class="material-symbols-outlined text-3xl">shopping_bag</span><span class="nav-badge" data-cart-count></span></a>
 
   <!-- Centered Logo on Mobile -->
-  <div class="h-16 flex items-center gap-3 absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0">
+  <div class="inset-y-0 lg:h-[72px] flex items-center gap-3 absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0">
     <a href="index.html" class="flex items-center gap-3">
       <div class="logo-icon-container">
         <img alt="Saha's Icon" class="logo-icon-img" src="assets/logo.png" onerror="this.style.display='none'"/>
       </div>
-      <span class="font-['Playfair_Display'] text-2xl tracking-wide hidden sm:block" style="color:#C9A36B;">Saha's</span>
+      <span class="font-['Playfair_Display'] text-2xl sm:text-3xl tracking-wide block whitespace-nowrap" style="color:#C9A36B;">Saha's</span>
     </a>
   </div>
   <!-- Desktop Nav -->
@@ -136,7 +136,7 @@
         <div class="text-center mb-10 relative z-10">
             <span class="text-secondary-fixed-dim font-bold text-xs uppercase tracking-[0.3em] font-aptos">Precision Sizing</span>
             <h1 class="font-['Playfair_Display'] text-3xl md:text-5xl mt-3 text-on-primary">Saha Fit Match</h1>
-            <p class="text-on-primary-container/80 mt-4 text-sm md:text-base font-light">Enter your measurements below. Our advanced algorithm will find your perfect fit from the Saha vault.</p>
+            <p class="text-on-primary-container/80 mt-4 text-sm md:text-base font-light">Save your measurements once — every outfit in the Saha vault will then show how each size fits your bust, waist, hips and length.</p>
         </div>
 
         <div class="flex flex-col lg:flex-row gap-12 lg:gap-16 items-center lg:items-start relative z-10">
@@ -184,51 +184,76 @@
 
             <!-- Right Side: Form -->
             <div class="w-full lg:w-7/12 order-2">
-                <form id="fit-match-form" class="space-y-6" onsubmit="calculateFit(event)">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                            <label class="text-[10px] font-bold uppercase tracking-wider text-secondary-fixed-dim mb-1.5 block" for="height">Height (cm)</label>
-                            <input type="number" id="height" class="w-full bg-primary/40 border border-secondary-fixed-dim/30 text-on-primary rounded-sm px-4 py-3 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/50 transition-all placeholder:text-on-primary/30" placeholder="e.g. 165" required min="100" max="250">
-                        </div>
-                        <div>
-                            <label class="text-[10px] font-bold uppercase tracking-wider text-secondary-fixed-dim mb-1.5 block" for="bust">Bust (inches)</label>
-                            <input type="number" id="bust" class="w-full bg-primary/40 border border-secondary-fixed-dim/30 text-on-primary rounded-sm px-4 py-3 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/50 transition-all placeholder:text-on-primary/30" placeholder="e.g. 34" required step="0.5" min="20" max="60">
-                        </div>
-                        <div>
-                            <label class="text-[10px] font-bold uppercase tracking-wider text-secondary-fixed-dim mb-1.5 block" for="waist">Waist (inches)</label>
-                            <input type="number" id="waist" class="w-full bg-primary/40 border border-secondary-fixed-dim/30 text-on-primary rounded-sm px-4 py-3 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/50 transition-all placeholder:text-on-primary/30" placeholder="e.g. 28" required step="0.5" min="20" max="60">
-                        </div>
-                        <div>
-                            <label class="text-[10px] font-bold uppercase tracking-wider text-secondary-fixed-dim mb-1.5 block" for="hip">Hip (inches)</label>
-                            <input type="number" id="hip" class="w-full bg-primary/40 border border-secondary-fixed-dim/30 text-on-primary rounded-sm px-4 py-3 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/50 transition-all placeholder:text-on-primary/30" placeholder="e.g. 38" required step="0.5" min="20" max="70">
-                        </div>
-                        <div class="md:col-span-2">
-                            <label class="text-[10px] font-bold uppercase tracking-wider text-secondary-fixed-dim mb-1.5 block" for="shoulder">Shoulder Width (inches)</label>
-                            <input type="number" id="shoulder" class="w-full bg-primary/40 border border-secondary-fixed-dim/30 text-on-primary rounded-sm px-4 py-3 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/50 transition-all placeholder:text-on-primary/30" placeholder="e.g. 15" required step="0.5" min="10" max="25">
+                <form id="fit-match-form" class="space-y-6" onsubmit="saveMeasurements(event)" novalidate>
+                    <!-- Unit switch: every value below is entered in this unit and
+                         stored with it; the server normalizes to inches (cm / 2.54). -->
+                    <div class="flex items-center justify-between gap-4">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-secondary-fixed-dim mb-1.5 block" style="margin-bottom:0">Measure in</span>
+                        <div class="flex rounded-sm overflow-hidden border border-secondary-fixed-dim/30" role="radiogroup" aria-label="Measurement unit">
+                            <button type="button" data-unit="in" role="radio" class="unit-btn px-4 py-2 text-[10px] font-bold uppercase tracking-wider">Inches</button>
+                            <button type="button" data-unit="cm" role="radio" class="unit-btn px-4 py-2 text-[10px] font-bold uppercase tracking-wider">Centimetres</button>
                         </div>
                     </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="text-[10px] font-bold uppercase tracking-wider text-secondary-fixed-dim mb-1.5 block" for="height">Height (<span data-unit-label>inches</span>)</label>
+                            <input type="number" id="height" class="w-full bg-primary/40 border border-secondary-fixed-dim/30 text-on-primary rounded-sm px-4 py-3 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/50 transition-all placeholder:text-on-primary/30" placeholder="e.g. 65" required step="0.1" min="0">
+                            <p class="fit-field-error hidden text-xs mt-1" data-error-for="height" style="color:#f2b8c1"></p>
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold uppercase tracking-wider text-secondary-fixed-dim mb-1.5 block" for="shoulderHeight">Shoulder Height — shoulder to floor (<span data-unit-label>inches</span>)</label>
+                            <input type="number" id="shoulderHeight" class="w-full bg-primary/40 border border-secondary-fixed-dim/30 text-on-primary rounded-sm px-4 py-3 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/50 transition-all placeholder:text-on-primary/30" placeholder="e.g. 53" required step="0.1" min="0">
+                            <p class="fit-field-error hidden text-xs mt-1" data-error-for="shoulderHeight" style="color:#f2b8c1"></p>
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold uppercase tracking-wider text-secondary-fixed-dim mb-1.5 block" for="bust">Bust (<span data-unit-label>inches</span>)</label>
+                            <input type="number" id="bust" class="w-full bg-primary/40 border border-secondary-fixed-dim/30 text-on-primary rounded-sm px-4 py-3 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/50 transition-all placeholder:text-on-primary/30" placeholder="e.g. 34" required step="0.1" min="0">
+                            <p class="fit-field-error hidden text-xs mt-1" data-error-for="bust" style="color:#f2b8c1"></p>
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold uppercase tracking-wider text-secondary-fixed-dim mb-1.5 block" for="waist">Waist (<span data-unit-label>inches</span>)</label>
+                            <input type="number" id="waist" class="w-full bg-primary/40 border border-secondary-fixed-dim/30 text-on-primary rounded-sm px-4 py-3 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/50 transition-all placeholder:text-on-primary/30" placeholder="e.g. 28" required step="0.1" min="0">
+                            <p class="fit-field-error hidden text-xs mt-1" data-error-for="waist" style="color:#f2b8c1"></p>
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold uppercase tracking-wider text-secondary-fixed-dim mb-1.5 block" for="hip">Hips (<span data-unit-label>inches</span>)</label>
+                            <input type="number" id="hip" class="w-full bg-primary/40 border border-secondary-fixed-dim/30 text-on-primary rounded-sm px-4 py-3 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/50 transition-all placeholder:text-on-primary/30" placeholder="e.g. 38" required step="0.1" min="0">
+                            <p class="fit-field-error hidden text-xs mt-1" data-error-for="hip" style="color:#f2b8c1"></p>
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold uppercase tracking-wider text-secondary-fixed-dim mb-1.5 block" for="preferredFit">Preferred Fit</label>
+                            <select id="preferredFit" class="w-full bg-primary/40 border border-secondary-fixed-dim/30 text-on-primary rounded-sm px-4 py-3 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/50 transition-all placeholder:text-on-primary/30">
+                                <option value="">No preference</option>
+                                <option value="FITTED">Fitted</option>
+                                <option value="REGULAR">Regular</option>
+                                <option value="RELAXED">Relaxed</option>
+                            </select>
+                            <p class="fit-field-error hidden text-xs mt-1" data-error-for="preferredFit" style="color:#f2b8c1"></p>
+                        </div>
+                    </div>
+                    <p id="measured-at" class="hidden text-xs text-on-primary-container/70 font-light"></p>
 
                     <button type="submit" id="submit-btn" class="w-full bg-secondary-fixed text-on-secondary-fixed px-8 py-4 font-bold text-xs rounded-sm hover:bg-secondary-fixed-dim hover:shadow-[0_10px_30px_-10px_rgba(201,163,107,0.5)] hover:-translate-y-1 transition-all duration-300 tracking-[0.2em] uppercase mt-8 flex justify-center items-center gap-2 border border-secondary-fixed/50">
-                        <span>Find My Fit</span>
+                        <span>Save My Measurements</span>
                         <div id="btn-loader" class="loader !border-on-secondary-fixed/30 !border-t-on-secondary-fixed"></div>
                     </button>
+                    <p id="fit-save-error" class="hidden text-xs mt-2 text-center" style="color:#f2b8c1"></p>
                 </form>
             </div>
         </div>
 
         <!-- Results Section (Hidden initially) -->
         <div id="result-section" class="hidden mt-10 pt-8 border-t border-secondary-fixed-dim/20 text-center animate-[fadeIn_0.5s_ease-in-out] relative z-10">
-            <h2 class="font-['Playfair_Display'] text-2xl text-secondary-fixed-dim mb-2">Your Perfect Match</h2>
+            <h2 class="font-['Playfair_Display'] text-2xl text-secondary-fixed-dim mb-2">Your Measurements</h2>
             <div class="flex items-center justify-center gap-4 my-6">
                 <span class="material-symbols-outlined text-secondary-fixed text-4xl">checkroom</span>
-                <span id="size-result" class="text-5xl md:text-6xl font-bold bg-gradient-to-br from-secondary-fixed via-white to-secondary-fixed-dim bg-clip-text text-transparent drop-shadow-sm">M</span>
+                <span id="size-result" class="text-5xl md:text-6xl font-bold bg-gradient-to-br from-secondary-fixed via-white to-secondary-fixed-dim bg-clip-text text-transparent drop-shadow-sm">Saved</span>
                 <span class="material-symbols-outlined text-secondary-fixed text-4xl" style="transform: scaleX(-1);">checkroom</span>
             </div>
-            <p class="text-sm text-on-primary-container/80 font-aptos mb-8 font-light">Based on our algorithm, we recommend size <strong id="size-text-result" class="text-secondary-fixed font-bold tracking-wide">Medium</strong> for the most flattering fit.</p>
+            <p class="text-sm text-on-primary-container/80 font-aptos mb-8 font-light">Open any outfit in the Style Vault to see how each of its sizes fits your bust, waist and hips — and whether its length suits your height.</p>
             <a href="vault.html" class="inline-block bg-primary text-on-primary px-8 py-3 font-bold text-xs rounded-sm hover:-translate-y-1 hover:bg-deep-aubergine hover:shadow-xl transition-all duration-300 tracking-[0.2em] uppercase border border-primary-container/50">
-                Browse Styles in Your Size
+                Browse the Style Vault
             </a>
-            <p id="fit-save-error" class="hidden text-xs mt-4" style="color:#C0455A"></p>
         </div>
     </div>
 </main>
@@ -340,10 +365,53 @@
     }
   }
 
-  // Mock API Calculation — the sizing formula itself is unchanged; the
-  // only addition is persisting {measurements, recommendedSize} for
-  // logged-in users once it's computed (see FitMatchClient.saveProfile).
-  function calculateFit(e) {
+  // ---- Saha Fit Match: measurements ----
+  // This page only collects and saves measurements (PUT /api/fit-match).
+  // The fit itself is calculated on the server per outfit, from the saved
+  // measurements, and shown in each product's sidebar in the Style Vault —
+  // see server/services/fitMatch/. Nothing here decides a fit.
+  const FIELDS = ['height', 'shoulderHeight', 'bust', 'waist', 'hip'];
+  const CM_PER_INCH = 2.54;
+  let currentUnit = 'in';
+
+  function setUnit(unit, convertValues) {
+    if (convertValues && unit !== currentUnit) {
+      FIELDS.forEach((id) => {
+        const el = document.getElementById(id);
+        const v = parseFloat(el.value);
+        if (!Number.isFinite(v)) return;
+        const next = unit === 'cm' ? v * CM_PER_INCH : v / CM_PER_INCH;
+        el.value = String(Math.round(next * 10) / 10);
+      });
+    }
+    currentUnit = unit;
+    document.querySelectorAll('[data-unit-label]').forEach((el) => { el.textContent = unit === 'cm' ? 'cm' : 'inches'; });
+    document.querySelectorAll('.unit-btn').forEach((btn) => {
+      const on = btn.dataset.unit === unit;
+      btn.setAttribute('aria-checked', String(on));
+      btn.style.background = on ? '#C9A36B' : 'transparent';
+      btn.style.color = on ? '#453c2e' : '#E3CBA8';
+    });
+  }
+  document.querySelectorAll('.unit-btn').forEach((btn) => btn.addEventListener('click', () => setUnit(btn.dataset.unit, true)));
+  setUnit('in', false);
+
+  function showFieldErrors(fields) {
+    document.querySelectorAll('.fit-field-error').forEach((el) => { el.textContent = ''; el.classList.add('hidden'); });
+    Object.entries(fields || {}).forEach(([field, msg]) => {
+      const el = document.querySelector(`[data-error-for="${field}"]`);
+      if (el) { el.textContent = msg; el.classList.remove('hidden'); }
+    });
+  }
+
+  function showMeasuredAt(date) {
+    const el = document.getElementById('measured-at');
+    if (!date) { el.classList.add('hidden'); return; }
+    el.textContent = 'Last measured ' + new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) + '. Update any value and save again whenever your measurements change.';
+    el.classList.remove('hidden');
+  }
+
+  async function saveMeasurements(e) {
       e.preventDefault();
 
       const btn = document.getElementById('submit-btn');
@@ -351,83 +419,59 @@
       const btnText = btn.querySelector('span');
       const resultSection = document.getElementById('result-section');
       const saveError = document.getElementById('fit-save-error');
+      saveError.classList.add('hidden');
+      showFieldErrors(null);
 
-      // Get values
-      const height = parseFloat(document.getElementById('height').value);
-      const bust = parseFloat(document.getElementById('bust').value);
-      const waist = parseFloat(document.getElementById('waist').value);
-      const hip = parseFloat(document.getElementById('hip').value);
-      const shoulder = parseFloat(document.getElementById('shoulder').value);
+      if (!FitMatchClient.isLoggedIn()) {
+        saveError.innerHTML = 'Please <a href="/login" style="text-decoration:underline">log in</a> to save your measurements — Fit Match uses them to check every outfit for you.';
+        saveError.classList.remove('hidden');
+        return;
+      }
 
-      // Loading state
+      // Sent as typed (strings); blank fields go as '' so the server reports
+      // them as missing instead of the browser silently dropping them.
+      const payload = { unit: currentUnit, preferredFit: document.getElementById('preferredFit').value };
+      FIELDS.forEach((id) => { payload[id] = document.getElementById(id).value.trim(); });
+
       btn.disabled = true;
       btnText.style.display = 'none';
       loader.style.display = 'block';
-      resultSection.classList.add('hidden');
-      saveError.classList.add('hidden');
-
-      // Simulate API call delay
-      setTimeout(async () => {
-          let sizeLabel = 'M';
-          let fullSize = 'Medium';
-
-          // Simple logic just for the mock
-          if (waist < 26 || bust < 32) {
-              sizeLabel = 'XS'; fullSize = 'Extra Small';
-          } else if (waist < 28 || bust < 34) {
-              sizeLabel = 'S'; fullSize = 'Small';
-          } else if (waist > 34 || bust > 40) {
-              sizeLabel = 'XL'; fullSize = 'Extra Large';
-          } else if (waist > 30 || bust > 37) {
-              sizeLabel = 'L'; fullSize = 'Large';
-          }
-
-          // Show result
-          document.getElementById('size-result').innerText = sizeLabel;
-          document.getElementById('size-text-result').innerText = fullSize;
-
-          loader.style.display = 'none';
-          btnText.style.display = 'inline';
-          btn.disabled = false;
-
-          resultSection.classList.remove('hidden');
-
-          // Scroll to result
-          resultSection.scrollIntoView({ behavior: 'smooth', block: 'end' });
-
-          // Persist for logged-in users — overwrites any previous profile
-          // (see PUT /api/fit-match) so the product sidebar picks up the
-          // new recommendation immediately, no duplicate profiles created.
-          if (FitMatchClient.isLoggedIn()) {
-            try {
-              await FitMatchClient.saveProfile({ height, bust, waist, hip, shoulderWidth: shoulder, recommendedSize: sizeLabel });
-            } catch (err) {
-              saveError.textContent = err.message || 'Could not save your Fit Match profile. Your result is shown above, but may not be saved.';
-              saveError.classList.remove('hidden');
-            }
-          }
-      }, 1500);
+      try {
+        const profile = await FitMatchClient.saveProfile(payload);
+        showMeasuredAt(profile && profile.measuredAt);
+        resultSection.classList.remove('hidden');
+        resultSection.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      } catch (err) {
+        showFieldErrors(err.fields);
+        saveError.textContent = err.message || 'Could not save your measurements. Please try again.';
+        saveError.classList.remove('hidden');
+      } finally {
+        loader.style.display = 'none';
+        btnText.style.display = 'inline';
+        btn.disabled = false;
+      }
   }
 
-  // Loads a previously saved profile on page visit so a returning,
-  // logged-in shopper sees their result immediately without recalculating
-  // — they can still edit the prefilled fields and hit "Find My Fit" to
-  // update it (which overwrites the same profile, see calculateFit above).
+  // Prefills a returning, logged-in shopper's saved measurements (always
+  // re-read from the server here — this is the page where they edit them).
   (async function () {
     if (!FitMatchClient.isLoggedIn()) return;
-    const profile = await FitMatchClient.getProfile();
+    const profile = await FitMatchClient.getProfile({ force: true });
     if (!profile) return;
-    const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
-    setVal('height', profile.height);
-    setVal('bust', profile.bust);
-    setVal('waist', profile.waist);
-    setVal('hip', profile.hip);
-    setVal('shoulder', profile.shoulderWidth);
-
-    const sizeNames = { XS: 'Extra Small', S: 'Small', M: 'Medium', L: 'Large', XL: 'Extra Large', XXL: 'Extra Extra Large' };
-    document.getElementById('size-result').innerText = profile.recommendedSize;
-    document.getElementById('size-text-result').innerText = sizeNames[profile.recommendedSize] || profile.recommendedSize;
-    document.getElementById('result-section').classList.remove('hidden');
+    setUnit(profile.unit === 'cm' ? 'cm' : 'in', false);
+    FIELDS.forEach((id) => {
+      const v = profile[id];
+      if (typeof v === 'number') document.getElementById(id).value = v;
+    });
+    document.getElementById('preferredFit').value = profile.preferredFit || '';
+    showMeasuredAt(profile.measuredAt);
+    if (profile.needsUpdate) {
+      const note = document.getElementById('fit-save-error');
+      note.textContent = 'We’ve upgraded Fit Match — please add your shoulder height (top of shoulder to the floor) and save, so we can check dress lengths for you.';
+      note.classList.remove('hidden');
+    } else {
+      document.getElementById('result-section').classList.remove('hidden');
+    }
   })();
 </script>
 <script src="assets/nav-auth.js"></script>

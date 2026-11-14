@@ -81,4 +81,17 @@ const locationLimiter = rateLimit({
   },
 });
 
-module.exports = { loginLimiter, signupLimiter, apiLimiter, uploadLimiter, paymentLimiter, locationLimiter };
+// Contact form (server/routes/contact.js) sends a real email per request —
+// a handful per hour is plenty for a genuine visitor and keeps the inbox
+// from being flooded by a script.
+const contactLimiter = rateLimit({
+  windowMs: HOUR,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  handler: (req, res) => {
+    res.status(429).json({ error: 'You’ve sent several messages already. Please wait a while before sending another.' });
+  },
+});
+
+module.exports = { loginLimiter, signupLimiter, apiLimiter, uploadLimiter, paymentLimiter, locationLimiter, contactLimiter };

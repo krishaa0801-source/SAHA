@@ -23,6 +23,9 @@ export type CartItem = {
   qty: number;
   from: string;
   to: string;
+  // Server-priced rental for this line, admin pricing tiers applied.
+  tierLabel?: string;
+  lineTotal?: number;
 };
 
 export type CartTotals = {

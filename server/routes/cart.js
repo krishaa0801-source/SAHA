@@ -68,6 +68,10 @@ async function toPublicCart(cart) {
       qty: l.qty,
       from: l.from,
       to: l.to,
+      // Server-priced rental for this line (admin tiers applied), so the
+      // cart line never has to re-derive it from its own tier table.
+      tierLabel: l.tierLabel,
+      lineTotal: l.lineTotal,
     })),
     coupon: cart.coupon,
     totals,

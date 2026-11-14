@@ -79,10 +79,34 @@ const FitMatchClient = (function () {
       body: JSON.stringify(measurements),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Could not save your Fit Match profile.');
+    if (!res.ok) {
+      const err = new Error(data.error || 'Could not save your Fit Match profile.');
+      err.fields = data.fields || null;
+      throw err;
+    }
     writeCache(data.profile);
     return data.profile;
   }
 
-  return { getProfile, saveProfile, clearCache, isLoggedIn };
+  // The BRD fit evaluation of every size of one product, computed on the
+  // server from the saved measurements (GET /api/fit-match/products/:id).
+  // Not cached: it's cheap, and a fresh read means an admin's edit to the
+  // garment's ranges shows up on the next sidebar open.
+  // Resolves to { profile, result } (both null if nothing is saved yet), or
+  // null if logged out / the request failed.
+  async function evaluate(productId) {
+    if (!isLoggedIn()) return null;
+    try {
+      const res = await fetch('/api/fit-match/products/' + encodeURIComponent(productId), {
+        credentials: 'include',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch (e) {
+      return null;
+    }
+  }
+
+  return { getProfile, saveProfile, evaluate, clearCache, isLoggedIn };
 })();

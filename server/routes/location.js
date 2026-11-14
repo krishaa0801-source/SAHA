@@ -1,6 +1,7 @@
 const express = require('express');
 const { lookupPin } = require('../services/geocoding');
 const { resolveDeliveryBuffer } = require('../services/logisticsBuffer');
+const { getDeliveryCharge } = require('../services/pricingConfig');
 const { locationLimiter } = require('../middleware/rateLimiters');
 
 const router = express.Router();
@@ -64,6 +65,13 @@ router.get('/delivery-buffer', locationLimiter, async (req, res) => {
       dispatchBufferDays: result.dispatchBufferDays,
       minTransitDays: result.minTransitDays,
       maxTransitDays: result.maxTransitDays,
+      mumbai: result.mumbai,
+      pickupDays: result.pickupDays,
+      pickupDate: result.pickupDate,
+      deliveryByDate: result.deliveryByDate,
+      // This PIN's delivery charge (Admin > Pricing & Delivery; 0 = free)
+      // — the same figure the cart and checkout charge for it.
+      deliveryCharge: await getDeliveryCharge(pin),
     });
   } catch (err) {
     res.status(500).json({ error: 'Could not check delivery for this PIN. Please try again.' });

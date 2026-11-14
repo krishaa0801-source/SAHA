@@ -11,6 +11,7 @@ const NAV_ITEMS = [
   { to: '/admin/categories', label: 'Categories', icon: 'category', end: false },
   { to: '/admin/reviews', label: 'Reviews', icon: 'reviews', end: false },
   { to: '/admin/coupons', label: 'Coupons', icon: 'sell', end: false },
+  { to: '/admin/pricing', label: 'Pricing & Delivery', icon: 'local_shipping', end: false },
 ];
 
 export default function AdminLayout() {

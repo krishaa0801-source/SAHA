@@ -342,6 +342,11 @@
       margin-top: 1.5rem;
     }
 
+    .social-icons a {
+      display: inline-flex;
+      border-radius: 4px;
+    }
+
     .social-icons a img {
       width: 24px;
       height: 24px;
@@ -367,17 +372,17 @@
 <body class="bg-surface text-on-surface font-aptos overflow-x-hidden">
 
 <!-- Header -->
-<header class="fixed top-0 left-0 right-0 z-[60] backdrop-blur-md border-b flex justify-between items-center w-full px-6 md:px-12 py-2" style="background: rgba(61,26,56,0.92); border-color: rgba(201,163,107,0.2);">
+<header class="fixed top-0 left-0 right-0 z-[60] backdrop-blur-md border-b flex justify-between items-center w-full px-6 md:px-12 py-1" style="background: rgba(61,26,56,0.92); border-color: rgba(201,163,107,0.2);">
   <!-- Spacer for mobile layout balance -->
-  <div class="w-8 lg:hidden"></div>
+  <a href="/cart" class="w-8 lg:hidden relative flex items-center justify-center" style="color:#C9A36B;" aria-label="My Cart"><span class="material-symbols-outlined text-3xl">shopping_bag</span><span class="nav-badge" data-cart-count></span></a>
 
   <!-- Centered Logo on Mobile -->
-  <div class="h-16 flex items-center gap-3 absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0">
+  <div class="inset-y-0 lg:h-[72px] flex items-center gap-3 absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0">
     <a href="index.html" class="flex items-center gap-3">
       <div class="logo-icon-container">
         <img alt="Saha's Icon" class="logo-icon-img" src="assets/logo.png" onerror="this.style.display='none'"/>
       </div>
-      <span class="font-['Playfair_Display'] text-2xl tracking-wide hidden sm:block" style="color:#C9A36B;">Saha's</span>
+      <span class="font-['Playfair_Display'] text-2xl sm:text-3xl tracking-wide block whitespace-nowrap" style="color:#C9A36B;">Saha's</span>
     </a>
   </div>
   <!-- Desktop Nav -->
@@ -418,20 +423,19 @@
     <h1>Let's Start A Conversation</h1>
     <p>Got a question, a proposal, or a brilliant idea? We're all ears. Use the form below to get in touch, and we'll get back to you as soon as we can.</p>
 
-    <a class="info-card" href="mailto:hello@sahaswardrobe.com">
+    <a class="info-card" href="mailto:hello@sahawardrobe.com">
       <div class="icon-wrap">
         <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 7l10 7 10-7"/></svg>
       </div>
       <div>
         <div class="card-label">Concierge Support</div>
-        <div class="card-value">hello@sahaswardrobe.com</div>
+        <div class="card-value">hello@sahawardrobe.com</div>
       </div>
     </a>
 
     <div class="social-icons">
-      <a href="#"><img src="https://img.icons8.com/material-outlined/24/000000/facebook-new.png"/></a>
-      <a href="#"><img src="https://img.icons8.com/material-outlined/24/000000/instagram-new.png"/></a>
-      <a href="#"><img src="https://img.icons8.com/material-outlined/24/000000/twitter.png"/></a>
+      <a href="https://www.facebook.com/profile.php?id=61592274154796" target="_blank" rel="noopener noreferrer" aria-label="Saha's Wardrobe on Facebook (opens in a new tab)"><img src="https://img.icons8.com/material-outlined/24/000000/facebook-new.png" alt="Facebook"/></a>
+      <a href="https://www.instagram.com/saha_wardrobe" target="_blank" rel="noopener noreferrer" aria-label="Saha's Wardrobe on Instagram (opens in a new tab)"><img src="https://img.icons8.com/material-outlined/24/000000/instagram-new.png" alt="Instagram"/></a>
     </div>
   </div>
 
@@ -453,10 +457,11 @@
       <textarea id="message" placeholder="I'm looking for a specific designer piece..."></textarea>
     </div>
 
-    <button class="submit-btn" onclick="handleSubmit()">
-      Send to My Stylist
+    <button class="submit-btn" id="contactSubmit" onclick="handleSubmit()">
+      <span id="contactSubmitLabel">Send to My Stylist</span>
       <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
     </button>
+    <p id="contactStatus" role="status" aria-live="polite" style="margin-top:14px;font-size:.88rem;line-height:1.5;min-height:1.3em"></p>
 
   </div>
 </div>
@@ -498,14 +503,54 @@
         icon.innerText = 'menu';
     }
   }
-  function handleSubmit() {
-    const name = document.getElementById('name').value.trim();
-    const email = document.getElementById('email').value.trim();
+  // Sends the enquiry to POST /api/contact (server/routes/contact.js), which
+  // emails it to the Saha's inbox via the Hostinger mailbox.
+  let contactSending = false;
+  async function handleSubmit() {
+    if (contactSending) return;
+    const nameEl = document.getElementById('name');
+    const emailEl = document.getElementById('email');
+    const messageEl = document.getElementById('message');
+    const status = document.getElementById('contactStatus');
+    const btn = document.getElementById('contactSubmit');
+    const label = document.getElementById('contactSubmitLabel');
+    const name = nameEl.value.trim();
+    const email = emailEl.value.trim();
+    const message = messageEl.value.trim();
+    const showStatus = (text, ok) => { status.textContent = text; status.style.color = ok ? '#7fa86b' : '#b15a5a'; };
+
     if (!name || !email) {
-      alert('Please fill in your name and email before sending.');
+      showStatus('Please fill in your name and email before sending.', false);
+      (name ? emailEl : nameEl).focus();
       return;
     }
-    alert('Thank you, ' + name + '! Your stylist will be in touch soon.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      showStatus('Please enter a valid email address.', false);
+      emailEl.focus();
+      return;
+    }
+
+    contactSending = true;
+    btn.disabled = true;
+    label.textContent = 'Sending…';
+    status.textContent = '';
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        body: JSON.stringify({ name, email, message }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error((data && data.error) || 'We couldn’t send your message just now. Please try again.');
+      showStatus('Thank you, ' + name + '! Your message has been sent — your stylist will be in touch soon.', true);
+      nameEl.value = ''; emailEl.value = ''; messageEl.value = '';
+    } catch (err) {
+      showStatus(err.message || 'We couldn’t send your message just now. Please try again.', false);
+    } finally {
+      contactSending = false;
+      btn.disabled = false;
+      label.textContent = 'Send to My Stylist';
+    }
   }
 </script>
 <script src="assets/nav-auth.js"></script>

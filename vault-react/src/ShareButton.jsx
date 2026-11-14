@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { WhatsAppIcon, TelegramIcon, XIcon, FacebookIcon, InstagramIcon, LinkIcon } from './shareIcons.jsx';
 
-/* Builds the same ?product=<id> URL vault.html already knows how to open
-   on load (see the `requestedId` handling near the bottom of the inline
-   script) — so this never needs its own routing, and a shared link always
-   reopens straight into this exact product's sidebar. */
+/* Builds the clean /vault?product=<id> URL (server.js serves /vault as
+   vault.html) that vault.html opens on load (see the `requestedId`
+   handling near the bottom of its inline script) — so a shared link always
+   reopens straight into this exact product's sidebar. Built from the
+   origin rather than the current location, so it's the same clean URL
+   whether the sharer is on /vault or an old /vault.html link. */
 function buildShareUrl(product) {
-  const url = new URL(window.location.href);
-  url.hash = '';
+  const url = new URL('/vault', window.location.origin);
   url.searchParams.set('product', product.id);
   return url.toString();
 }
 
 function buildShareText(product) {
-  return product.description ? `${product.name} — ${product.description}` : `Check out ${product.name} on Saha's Style Vault`;
+  return `Check out ${product.name} on Saha's Style Vault:`;
 }
 
 async function copyToClipboard(text) {
@@ -73,7 +74,7 @@ const TOAST_MS = 3200;
    pixel-identical to the Add-to-Cart button next to it (same size, same
    hover lift, same global delegated ripple-on-click listener already
    wired to any .btn). */
-export default function ShareButton({ product }) {
+export default function ShareButton({ product, beforeShare }) {
   const [status, setStatus] = useState('idle'); // idle | busy | copied
   const [menuOpen, setMenuOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -143,6 +144,9 @@ export default function ShareButton({ product }) {
       setMenuOpen(false);
       return;
     }
+    // The page can veto sharing (vault.html sends signed-out shoppers to
+    // log in first) — returning false stops here before any share UI opens.
+    if (beforeShare && beforeShare() === false) return;
     if (typeof navigator.share === 'function') {
       setStatus('busy');
       try {

@@ -30,8 +30,10 @@ export default function CartItemCard({
   onDatesChange,
 }: CartItemCardProps) {
   const days = diffDays(entry.from, entry.to);
-  const tier = tierForDays(days);
-  const lineTotal = rentalPrice(entry.price, days) * entry.qty;
+  // The server's figures (admin pricing tiers) when present; the local
+  // estimate only covers a line the server hasn't priced.
+  const tier = entry.tierLabel ? { label: entry.tierLabel } : tierForDays(days);
+  const lineTotal = typeof entry.lineTotal === 'number' ? entry.lineTotal : rentalPrice(entry.price, days) * entry.qty;
   const sizes = entry.sizes && entry.sizes.length ? entry.sizes : [entry.size];
   const fromDisp = fmtDateDisplay(entry.from);
   const toDisp = fmtDateDisplay(entry.to);

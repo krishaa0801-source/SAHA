@@ -19,6 +19,21 @@
   transform: translateY(0);
 }
 
+/* ===== Header logo box (matches public/assets/shared.css .logo-icon-container) ===== */
+.site-logo-box {
+  width: 72px;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+@media (max-width: 1023px) {
+  .site-logo-box {
+    width: 52px;
+    height: 52px;
+  }
+}
+
 /* ===== Header cart badge (matches public/vault.html's .nav-badge) ===== */
 .nav-badge {
   display: none;
@@ -567,7 +582,7 @@
 }
 .summary-row.total .v {
   font-family: Arial, sans-serif;
-  font-size: 1.6rem;
+  font-size: 1.25rem;
   color: #fdd397;
 }
 
@@ -663,7 +678,7 @@
 .mcb-total {
   display: block;
   font-family: 'Playfair Display', serif;
-  font-size: 1.3rem;
+  font-size: 1.1rem;
   color: #fdd397;
 }
 
@@ -1249,6 +1264,59 @@
   padding-bottom: 2rem;
 }
 
+/* ===== Admin > Pricing & Delivery ===== */
+.admin-pricing-card {
+  padding: 1.5rem;
+  margin-bottom: 1.25rem;
+  max-width: 860px;
+}
+.admin-pricing-help {
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: rgba(239, 224, 205, 0.7);
+  margin-bottom: 1rem;
+}
+.admin-pricing-help code {
+  color: #fdd397;
+}
+.admin-pricing-card .admin-table-wrap {
+  margin-bottom: 1rem;
+}
+.admin-pricing-num {
+  max-width: 120px;
+}
+.admin-pricing-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid rgba(201, 163, 107, 0.2);
+  border-radius: 12px;
+}
+.admin-pricing-group .field-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.admin-pricing-group-head {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 0.75rem;
+  align-items: end;
+}
+@media (max-width: 640px) {
+  .admin-pricing-group-head {
+    grid-template-columns: 1fr;
+  }
+}
+.admin-pricing-actions {
+  max-width: 860px;
+  display: flex;
+  justify-content: flex-end;
+  padding-bottom: 2rem;
+}
+
 .admin-size-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
@@ -1288,6 +1356,41 @@
 }
 .admin-size-qty:disabled {
   opacity: 0.35;
+}
+
+/* Saha Fit Match editor on the product form (FitProfileEditor.tsx) —
+   reuses .admin-size-qty for its inputs so it matches the size grid. */
+.admin-fit-hint {
+  margin: 1rem 0 0.75rem;
+}
+.admin-fit-table-wrap {
+  overflow-x: auto;
+}
+.admin-fit-table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: separate;
+  border-spacing: 6px 6px;
+}
+.admin-fit-table th {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: rgba(239, 224, 205, 0.55);
+  text-align: left;
+}
+.admin-fit-size {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #efe0cd;
+}
+.admin-fit-flag {
+  margin-top: 4px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #fdd397;
+  opacity: 0.85;
 }
 
 .admin-hanger-dropzone,

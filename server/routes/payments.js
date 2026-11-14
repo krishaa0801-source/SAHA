@@ -67,7 +67,13 @@ router.post('/confirm-address', locationLimiter, requireAuth, async (req, res) =
     if (!result.ok) {
       return res.status(result.status).json({ confirmed: false, error: result.error, fields: result.fields });
     }
-    res.json({ confirmed: true, city: result.city, state: result.state });
+    // The order summary for THIS address — delivery is priced by the
+    // address PIN (Admin > Pricing & Delivery), the same way create-order
+    // prices the actual charge below, so the total shown before "Pay Now"
+    // is the total charged.
+    const cart = await Cart.findOne({ user: req.session.userId });
+    const summary = cart && cart.items.length ? (await resolveCart(cart, { pincode: result.checkoutAddress.pincode })).totals : null;
+    res.json({ confirmed: true, city: result.city, state: result.state, summary });
   } catch (err) {
     res.status(500).json({ confirmed: false, error: 'Could not confirm this address right now. Please try again.' });
   }
@@ -136,7 +142,7 @@ router.post('/create-order', paymentLimiter, requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'Your cart is empty.' });
     }
 
-    const { lines, totals } = await resolveCart(cart);
+    const { lines, totals } = await resolveCart(cart, { pincode: addressCheck.checkoutAddress.pincode });
     if (!lines.length) {
       return res.status(400).json({ error: 'None of the items in your cart are available anymore.' });
     }

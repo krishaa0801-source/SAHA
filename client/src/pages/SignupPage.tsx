@@ -1,6 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
+import { returnToUrl, withNext } from '../lib/returnTo';
 import FormField from '../components/FormField';
 import PasswordInput from '../components/PasswordInput';
 import PasswordStrengthMeter from '../components/PasswordStrengthMeter';
@@ -65,7 +66,7 @@ export default function SignupPage() {
         // Home is a plain static page (public/index.html), not a route in
         // this SPA — a react-router navigate() would fall through to the
         // "*" route and bounce back to /login. Full page load is required.
-        window.location.assign('/index.html');
+        window.location.assign(returnToUrl());
       }, 900);
     } finally {
       setSubmitting(false);
@@ -162,7 +163,7 @@ export default function SignupPage() {
 
       <p className="text-center text-xs mt-8" style={{ color: 'rgba(239,224,205,0.6)' }}>
         Already have an account?{' '}
-        <Link to="/login" className="font-bold" style={{ color: '#C9A36B' }}>
+        <Link to={withNext('/login')} className="font-bold" style={{ color: '#C9A36B' }}>
           Login
         </Link>
       </p>

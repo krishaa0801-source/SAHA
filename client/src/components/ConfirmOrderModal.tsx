@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CartState } from '../lib/cart';
+import { CartState, CartTotals } from '../lib/cart';
 import { fmtRs } from '../lib/cartMath';
 import { Address, EMPTY_ADDRESS } from '../lib/auth';
 import { confirmAddressRequest, CheckoutContact } from '../lib/payments';
@@ -50,6 +50,9 @@ export default function ConfirmOrderModal({ cart, initialName, initialPhone, ini
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState('');
   const [confirmedPlace, setConfirmedPlace] = useState<{ city: string; state: string } | null>(null);
+  // Server totals for the confirmed address — delivery is priced by its PIN,
+  // so this (not the cart page's figure) is what Pay Now charges.
+  const [addressTotals, setAddressTotals] = useState<CartTotals | null>(null);
 
   useEffect(() => {
     dialogRef.current?.querySelector<HTMLElement>('input, button')?.focus();
@@ -91,6 +94,7 @@ export default function ConfirmOrderModal({ cart, initialName, initialPhone, ini
         return;
       }
       setConfirmedPlace({ city: result.city, state: result.state });
+      setAddressTotals(result.summary);
       setStep('summary');
     } catch {
       setConfirmError('Could not confirm this address right now. Please try again.');
@@ -99,6 +103,7 @@ export default function ConfirmOrderModal({ cart, initialName, initialPhone, ini
     }
   }
 
+  const totals = addressTotals || cart.totals;
   const starts = cart.items.map((it) => it.from).filter(Boolean).sort();
   const ends = cart.items.map((it) => it.to).filter(Boolean).sort();
   const overallFrom = starts[0];
@@ -291,25 +296,25 @@ export default function ConfirmOrderModal({ cart, initialName, initialPhone, ini
             <section className="my-5 flex flex-col gap-1.5">
               <div className="flex justify-between text-sm">
                 <span style={{ color: 'rgba(239,224,205,0.6)' }}>Rental Charges</span>
-                <span>{fmtRs(cart.totals.subtotal + cart.totals.rentalCharges)}</span>
+                <span>{fmtRs(totals.subtotal + totals.rentalCharges)}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span style={{ color: 'rgba(239,224,205,0.6)' }}>Security Deposit (refundable)</span>
-                <span>{fmtRs(cart.totals.securityDeposit)}</span>
+                <span>{fmtRs(totals.securityDeposit)}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span style={{ color: 'rgba(239,224,205,0.6)' }}>Delivery Charges</span>
-                <span>{fmtRs(cart.totals.deliveryCharge)}</span>
+                <span>{totals.deliveryCharge ? fmtRs(totals.deliveryCharge) : 'Free'}</span>
               </div>
-              {cart.totals.discount > 0 && (
+              {totals.discount > 0 && (
                 <div className="flex justify-between text-sm">
                   <span style={{ color: 'rgba(239,224,205,0.6)' }}>Discount</span>
-                  <span>−{fmtRs(cart.totals.discount)}</span>
+                  <span>−{fmtRs(totals.discount)}</span>
                 </div>
               )}
               <div className="flex justify-between text-base font-bold mt-2 pt-2" style={{ borderTop: '1px solid rgba(201,163,107,0.2)', color: '#fdd397' }}>
                 <span>Total</span>
-                <span>{fmtRs(cart.totals.total)}</span>
+                <span>{fmtRs(totals.total)}</span>
               </div>
             </section>
 

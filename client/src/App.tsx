@@ -26,6 +26,7 @@ const UnitsPage = lazy(() => import('./pages/admin/UnitsPage'));
 const CategoriesPage = lazy(() => import('./pages/admin/CategoriesPage'));
 const ReviewsPage = lazy(() => import('./pages/admin/ReviewsPage'));
 const CouponsPage = lazy(() => import('./pages/admin/CouponsPage'));
+const PricingPage = lazy(() => import('./pages/admin/PricingPage'));
 
 const AUTH_ONLY_PATHS = new Set(['/login', '/signup']);
 
@@ -161,6 +162,14 @@ export default function App() {
           element={
             <Suspense fallback={null}>
               <CouponsPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="pricing"
+          element={
+            <Suspense fallback={null}>
+              <PricingPage />
             </Suspense>
           }
         />
